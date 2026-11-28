@@ -11,7 +11,7 @@ class LEDBar(ABC):
     @property
     def shift_pixels(self) -> int:
         """Pixels 0 .. shift_pixels - 1 are the shift-light row. A bar with
-        more pixels (the side lights of the rev E board) keeps the rest for
+        more pixels (the side lights of the rev G board) keeps the rest for
         other uses; the shift lights leave them dark."""
         return self.NUM_PIXELS
 
@@ -219,14 +219,16 @@ def _gamma_table(gamma: float = 2.2) -> bytes:
     return bytes(round(((i / 255.0) ** gamma) * 255.0) for i in range(256))
 
 
-# Revokyte shift-light bar rev E (revokyte-carrier, tools/gen_ledbar.py): one
-# U-shaped board, 20 RGB LEDs on two LP5036. U1 at 0x30 drives the left half,
+# Revokyte shift-light bar rev G (revokyte-carrier, tools/gen_ledbar.py): one
+# U-shaped board, 16 RGB LEDs on two LP5036. U1 at 0x30 drives the left half,
 # U3 at 0x31 the right half. Pixels 0-9 are the top bar left to right (the
-# shift lights), 10-14 the left side top to bottom, 15-19 the right side top
+# shift lights), 10-12 the left side top to bottom, 13-15 the right side top
 # to bottom. Entries are (chip, red, green, blue) output indices, as the
 # board's routing assigns them (printed by gen_ledbar.py on every build).
-REV_E_ADDRESSES: tuple[int, ...] = (0x30, 0x31)
-REV_E_CHANNEL_MAP: tuple[tuple[int, int, int, int], ...] = (
+# Rev G replaces rev E / F (five side lights per side, 20 pixels), which were
+# never built; the boards look the same on the bus, so only one map is kept.
+REV_G_ADDRESSES: tuple[int, ...] = (0x30, 0x31)
+REV_G_CHANNEL_MAP: tuple[tuple[int, int, int, int], ...] = (
     (0, 17, 16, 15),
     (0, 20, 19, 18),
     (0, 21, 22, 23),
@@ -240,15 +242,11 @@ REV_E_CHANNEL_MAP: tuple[tuple[int, int, int, int], ...] = (
     (0, 14, 13, 12),
     (0, 11, 10, 9),
     (0, 8, 7, 6),
-    (0, 5, 4, 3),
-    (0, 2, 1, 0),
     (1, 17, 16, 15),
     (1, 20, 19, 18),
     (1, 23, 22, 21),
-    (1, 26, 25, 24),
-    (1, 29, 28, 27),
 )
-REV_E_SHIFT_PIXELS = 10
+REV_G_SHIFT_PIXELS = 10
 
 
 class LP5036Bar(LEDBar):
@@ -260,14 +258,14 @@ class LP5036Bar(LEDBar):
       SDA  -> GPIO2  (pin 3)
       SCL  -> GPIO3  (pin 5)
       EN   -> GPIO17 (pin 11), pulled down on the bar
-      VCC  -> 3V3    (pin 1), or made on the bar (rev E)
+      VCC  -> 3V3    (pin 1), or made on the bar (rev G)
       VLED -> from the main 5 V supply, NOT the Pi header
 
-    The defaults are the ten-LED bar on one chip at 0x30 (rev D); the rev E
+    The defaults are the ten-LED bar on one chip at 0x30 (rev D); the rev G
     board with its side lights is
 
-        LP5036Bar(addresses=REV_E_ADDRESSES, channel_map=REV_E_CHANNEL_MAP,
-                  shift_pixels=REV_E_SHIFT_PIXELS)
+        LP5036Bar(addresses=REV_G_ADDRESSES, channel_map=REV_G_CHANNEL_MAP,
+                  shift_pixels=REV_G_SHIFT_PIXELS)
 
     CHANNEL_MAP / channel_map is the only board-specific part. Each entry is
     the (red, green, blue) output index for one physical LED, left to right,
@@ -474,14 +472,14 @@ class LP5036Bar(LEDBar):
 def create_ledbar() -> LEDBar:
     # /dev/i2c-1 exists whenever I2C is enabled, whether or not the bar is
     # plugged in -- so probe the chip, don't just stat the device node.
-    # The rev E bar (a second LP5036 at 0x31, side lights) first: a single
+    # The rev G bar (a second LP5036 at 0x31, side lights) first: a single
     # chip bar does not answer at 0x31, and the attempt cleans up after itself.
     if os.path.exists("/dev/i2c-1"):
         for kwargs in (
             dict(
-                addresses=REV_E_ADDRESSES,
-                channel_map=REV_E_CHANNEL_MAP,
-                shift_pixels=REV_E_SHIFT_PIXELS,
+                addresses=REV_G_ADDRESSES,
+                channel_map=REV_G_CHANNEL_MAP,
+                shift_pixels=REV_G_SHIFT_PIXELS,
             ),
             {},
         ):
