@@ -104,21 +104,24 @@ class ShiftLights:
 
         lights, is_alert, is_tcs, is_asm = self.controller.calculate_lights(frame, dt)
 
+        # the pattern lives on the shift-light row (pixels 0 .. n - 1); a bar
+        # with side lights keeps those dark here
+        n = self.ledbar.shift_pixels
         target_state = [Color.BLACK.rgb()] * self.ledbar.NUM_PIXELS
 
         if is_alert:
             if any(lights):
                 red = Color.RED.rgb()
-                target_state = [red] * self.ledbar.NUM_PIXELS
+                target_state[:n] = [red] * n
         else:
             on_count = sum(lights) // 2
 
-            for p in range(self.ledbar.NUM_PIXELS // 2):
+            for p in range(n // 2):
                 if p < on_count:
                     color = self.colors[p]
 
                     left = p
-                    right = self.ledbar.NUM_PIXELS - 1 - p
+                    right = n - 1 - p
 
                     target_state[left] = color
                     target_state[right] = color
@@ -126,11 +129,11 @@ class ShiftLights:
             if is_tcs:
                 orange = Color.ORANGE.rgb()
                 target_state[0] = orange
-                target_state[self.ledbar.NUM_PIXELS - 1] = orange
+                target_state[n - 1] = orange
             if is_asm:
                 blue = Color.BLUE.rgb()
-                mid_left = (self.ledbar.NUM_PIXELS // 2) - 1
-                mid_right = self.ledbar.NUM_PIXELS // 2
+                mid_left = (n // 2) - 1
+                mid_right = n // 2
                 target_state[mid_left] = blue
                 target_state[mid_right] = blue
 

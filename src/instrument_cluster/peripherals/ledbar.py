@@ -8,6 +8,13 @@ from ..ui.colors import Color
 class LEDBar(ABC):
     NUM_PIXELS: int
 
+    @property
+    def shift_pixels(self) -> int:
+        """Pixels 0 .. shift_pixels - 1 are the shift-light row. A bar with
+        more pixels (the side lights of the rev G board) keeps the rest for
+        other uses; the shift lights leave them dark."""
+        return self.NUM_PIXELS
+
     @abstractmethod
     def set_brightness(self, v: float) -> None:
         pass
@@ -212,21 +219,59 @@ def _gamma_table(gamma: float = 2.2) -> bytes:
     return bytes(round(((i / 255.0) ** gamma) * 255.0) for i in range(256))
 
 
+# Revokyte shift-light bar rev G (revokyte-carrier, tools/gen_ledbar.py): one
+# U-shaped board, 16 RGB LEDs on two LP5036. U1 at 0x30 drives the left half,
+# U3 at 0x31 the right half. Pixels 0-9 are the top bar left to right (the
+# shift lights), 10-12 the left side top to bottom, 13-15 the right side top
+# to bottom. Entries are (chip, red, green, blue) output indices, as the
+# board's routing assigns them (printed by gen_ledbar.py on every build).
+# Rev G replaces rev E / F (five side lights per side, 20 pixels), which were
+# never built; the boards look the same on the bus, so only one map is kept.
+REV_G_ADDRESSES: tuple[int, ...] = (0x30, 0x31)
+REV_G_CHANNEL_MAP: tuple[tuple[int, int, int, int], ...] = (
+    (0, 17, 16, 15),
+    (0, 20, 19, 18),
+    (0, 21, 22, 23),
+    (0, 24, 25, 26),
+    (0, 27, 28, 29),
+    (1, 2, 1, 0),
+    (1, 5, 4, 3),
+    (1, 8, 7, 6),
+    (1, 11, 10, 9),
+    (1, 14, 13, 12),
+    (0, 14, 13, 12),
+    (0, 11, 10, 9),
+    (0, 8, 7, 6),
+    (1, 17, 16, 15),
+    (1, 20, 19, 18),
+    (1, 23, 22, 21),
+)
+REV_G_SHIFT_PIXELS = 10
+
+
 class LP5036Bar(LEDBar):
     """
-    Ten-LED shift-light bar driven by a TI LP5036 over I2C.
+    Shift-light bar driven by one or more TI LP5036 over I2C (one bus, one
+    shared EN line, a different address per chip).
 
     Wiring:
       SDA  -> GPIO2  (pin 3)
       SCL  -> GPIO3  (pin 5)
       EN   -> GPIO17 (pin 11), pulled down on the bar
-      VCC  -> 3V3    (pin 1)
+      VCC  -> 3V3    (pin 1), or made on the bar (rev G)
       VLED -> from the main 5 V supply, NOT the Pi header
 
-    CHANNEL_MAP is the only board-specific part. Each entry is the
-    (red, green, blue) output index for one physical LED, left to right.
-    Keep each LED's three channels inside one module -- OUT 3n, 3n+1, 3n+2 --
-    because LEDn_BRIGHTNESS dims per module, not per channel. Permuting R/G/B
+    The defaults are the ten-LED bar on one chip at 0x30 (rev D); the rev G
+    board with its side lights is
+
+        LP5036Bar(addresses=REV_G_ADDRESSES, channel_map=REV_G_CHANNEL_MAP,
+                  shift_pixels=REV_G_SHIFT_PIXELS)
+
+    CHANNEL_MAP / channel_map is the only board-specific part. Each entry is
+    the (red, green, blue) output index for one physical LED, left to right,
+    or (chip, red, green, blue) with chip an index into `addresses`. Keep each
+    LED's three channels inside one module -- OUT 3n, 3n+1, 3n+2 -- because
+    LEDn_BRIGHTNESS dims per module, not per channel. Permuting R/G/B
     *within* a triplet is free and lets layout route the shortest traces.
     """
 
@@ -236,22 +281,38 @@ class LP5036Bar(LEDBar):
 
     def __init__(
         self,
-        num_pixels: int = 10,
+        num_pixels: int | None = None,
         bus: int = 1,
         address: int = 0x30,  # ADDR0=ADDR1=GND; 0x30..0x33 available
         enable_pin: int | None = 17,
         gamma: float | None = 2.2,
         max_current_35ma: bool = False,
+        addresses: Sequence[int] | None = None,
+        channel_map: Sequence[tuple[int, ...]] | None = None,
+        shift_pixels: int | None = None,
     ):
         from smbus2 import SMBus
 
-        if num_pixels > len(self.CHANNEL_MAP):
+        self._addrs = tuple(addresses) if addresses is not None else (address,)
+        cmap = channel_map if channel_map is not None else self.CHANNEL_MAP
+        self._map = tuple(e if len(e) == 4 else (0, *e) for e in cmap)
+        for chip, *outs in self._map:
+            if not 0 <= chip < len(self._addrs):
+                raise ValueError(
+                    f"channel map names chip {chip}, have {len(self._addrs)}"
+                )
+            if len({o // 3 for o in outs}) != 1:
+                raise ValueError(f"channels {outs} span more than one LP5036 module")
+        if num_pixels is None:
+            num_pixels = 10 if channel_map is None else len(self._map)
+        if num_pixels > len(self._map):
             raise ValueError(
-                f"CHANNEL_MAP covers {len(self.CHANNEL_MAP)} pixels, asked for {num_pixels}"
+                f"channel map covers {len(self._map)} pixels, asked for {num_pixels}"
             )
 
         self.NUM_PIXELS = num_pixels
-        self._addr = address
+        self._shift_pixels = num_pixels if shift_pixels is None else shift_pixels
+        self._addr = self._addrs[0]
         self._config1 = (
             _AUTO_INCR_EN
             | _PWM_DITHERING_EN
@@ -263,18 +324,29 @@ class LP5036Bar(LEDBar):
 
         self._gamma = _gamma_table(gamma) if gamma else bytes(range(256))
         self._buf = [(0, 0, 0)] * self.NUM_PIXELS
-        self._out = bytearray(_NUM_CHANNELS)  # persistent: spare channels survive
+        # one output buffer per chip, persistent: spare channels survive
+        self._out = [bytearray(_NUM_CHANNELS) for _ in self._addrs]
         self._brightness = 0.10
         self._brightness_dirty = True
 
         self._en = None
-        if enable_pin is not None:
-            from gpiozero import DigitalOutputDevice
+        self._bus = None
+        try:
+            if enable_pin is not None:
+                from gpiozero import DigitalOutputDevice
 
-            self._en = DigitalOutputDevice(enable_pin, initial_value=False)
+                self._en = DigitalOutputDevice(enable_pin, initial_value=False)
+            self._bus = SMBus(bus)
+            self._power_up()
+        except Exception:
+            # e.g. a chip that does not answer: release EN and the bus, so the
+            # caller can try another configuration
+            self._release()
+            raise
 
-        self._bus = SMBus(bus)
-        self._power_up()
+    @property
+    def shift_pixels(self) -> int:
+        return self._shift_pixels
 
     # ---- lifecycle -------------------------------------------------------
 
@@ -284,28 +356,37 @@ class LP5036Bar(LEDBar):
             time.sleep(_DISABLE_DELAY_S)
             self._en.on()
             time.sleep(_ENABLE_DELAY_S)
-        self._write(_DEVICE_CONFIG0, _CHIP_EN)
-        self._write(_DEVICE_CONFIG1, self._config1)
-        self._write(_LED_CONFIG0, 0x00)  # independent control, not bank
-        self._write(_LED_CONFIG1, 0x00)
+        for chip in range(len(self._addrs)):
+            self._write(_DEVICE_CONFIG0, _CHIP_EN, chip)
+            self._write(_DEVICE_CONFIG1, self._config1, chip)
+            self._write(_LED_CONFIG0, 0x00, chip)  # independent control, not bank
+            self._write(_LED_CONFIG1, 0x00, chip)
         self._brightness_dirty = True
-        self._out = bytearray(_NUM_CHANNELS)
+        self._out = [bytearray(_NUM_CHANNELS) for _ in self._addrs]
         self.show()
 
     def reset(self) -> None:
-        self._write(_RESET, 0xFF)
+        for chip in range(len(self._addrs)):
+            self._write(_RESET, 0xFF, chip)
         time.sleep(0.01)
         self._power_up()
 
     def close(self) -> None:
-        try:
-            self._write(_DEVICE_CONFIG0, 0x00)
-        except OSError:
-            pass
+        for chip in range(len(self._addrs)):
+            try:
+                self._write(_DEVICE_CONFIG0, 0x00, chip)
+            except OSError:
+                pass
+        self._release()
+
+    def _release(self) -> None:
         if self._en is not None:
             self._en.off()
             self._en.close()
-        self._bus.close()
+            self._en = None
+        if self._bus is not None:
+            self._bus.close()
+            self._bus = None
 
     def __enter__(self):
         return self
@@ -331,33 +412,40 @@ class LP5036Bar(LEDBar):
     def fill(self, r: int, g: int, b: int) -> None:
         self._buf = [(int(r), int(g), int(b))] * self.NUM_PIXELS
 
+    def _flush(self) -> None:
+        for chip in range(len(self._addrs)):
+            if self._brightness_dirty:
+                level = round(self._brightness * 255)
+                self._write_block(_LED0_BRIGHTNESS, bytes([level]) * _NUM_MODULES, chip)
+            self._write_block(_OUT0_COLOR, bytes(self._out[chip]), chip)
+        self._brightness_dirty = False
+
     def show(self) -> None:
         g = self._gamma
         for i, (r, gr, b) in enumerate(self._buf):
-            r_out, g_out, b_out = self.CHANNEL_MAP[i]
-            self._out[r_out] = g[r & 0xFF]
-            self._out[g_out] = g[gr & 0xFF]
-            self._out[b_out] = g[b & 0xFF]
+            chip, r_out, g_out, b_out = self._map[i]
+            out = self._out[chip]
+            out[r_out] = g[r & 0xFF]
+            out[g_out] = g[gr & 0xFF]
+            out[b_out] = g[b & 0xFF]
 
         try:
-            if self._brightness_dirty:
-                level = round(self._brightness * 255)
-                self._write_block(_LED0_BRIGHTNESS, bytes([level]) * _NUM_MODULES)
-                self._brightness_dirty = False
-            self._write_block(_OUT0_COLOR, bytes(self._out))
+            self._flush()
         except OSError:
-            # I2C wedges under EMI. Toggle EN, re-init, retry once; if that
-            # fails let it propagate so the caller can fall back.
+            # I2C wedges under EMI. Toggle EN, re-init (which shows the
+            # buffer again), retry once; if that fails let it propagate so
+            # the caller can fall back.
             self._power_up()
-            self._write_block(_OUT0_COLOR, bytes(self._out))
+            self._flush()
 
     def self_test(self) -> None:
-        cfg = self._read(_DEVICE_CONFIG0)
-        if not cfg & _CHIP_EN:
-            raise RuntimeError(
-                f"LP5036 at 0x{self._addr:02x} did not latch CHIP_EN "
-                f"(read 0x{cfg:02x}); check EN, VCC and I2C ACK"
-            )
+        for chip, addr in enumerate(self._addrs):
+            cfg = self._read(_DEVICE_CONFIG0, chip)
+            if not cfg & _CHIP_EN:
+                raise RuntimeError(
+                    f"LP5036 at 0x{addr:02x} did not latch CHIP_EN "
+                    f"(read 0x{cfg:02x}); check EN, VCC and I2C ACK"
+                )
         for colour in ((255, 0, 0), (0, 255, 0), (0, 0, 255)):
             self.fill(*colour)
             self.show()
@@ -367,30 +455,43 @@ class LP5036Bar(LEDBar):
 
     # ---- I2C plumbing ----------------------------------------------------
 
-    def _write(self, reg: int, value: int) -> None:
-        self._bus.write_byte_data(self._addr, reg, value)
+    def _write(self, reg: int, value: int, chip: int = 0) -> None:
+        self._bus.write_byte_data(self._addrs[chip], reg, value)
 
-    def _read(self, reg: int) -> int:
-        return self._bus.read_byte_data(self._addr, reg)
+    def _read(self, reg: int, chip: int = 0) -> int:
+        return self._bus.read_byte_data(self._addrs[chip], reg)
 
-    def _write_block(self, reg: int, payload: bytes) -> None:
+    def _write_block(self, reg: int, payload: bytes, chip: int = 0) -> None:
         # write_i2c_block_data caps at 32 data bytes (SMBus limit), and a full
         # colour update is 36. Use a raw I2C transaction instead.
         from smbus2 import i2c_msg
 
-        self._bus.i2c_rdwr(i2c_msg.write(self._addr, bytes([reg]) + payload))
+        self._bus.i2c_rdwr(i2c_msg.write(self._addrs[chip], bytes([reg]) + payload))
 
 
 def create_ledbar() -> LEDBar:
     # /dev/i2c-1 exists whenever I2C is enabled, whether or not the bar is
     # plugged in -- so probe the chip, don't just stat the device node.
+    # The rev G bar (a second LP5036 at 0x31, side lights) first: a single
+    # chip bar does not answer at 0x31, and the attempt cleans up after itself.
     if os.path.exists("/dev/i2c-1"):
-        try:
-            bar = LP5036Bar()
-            bar.self_test()
-            return bar
-        except (OSError, RuntimeError, ImportError):
-            pass
+        for kwargs in (
+            dict(
+                addresses=REV_G_ADDRESSES,
+                channel_map=REV_G_CHANNEL_MAP,
+                shift_pixels=REV_G_SHIFT_PIXELS,
+            ),
+            {},
+        ):
+            try:
+                bar = LP5036Bar(**kwargs)
+            except (OSError, RuntimeError, ImportError):
+                continue
+            try:
+                bar.self_test()
+                return bar
+            except (OSError, RuntimeError):
+                bar.close()
     if os.path.exists("/dev/spidev0.0"):
         bar = BlinktSPI()
         bar.self_test()
