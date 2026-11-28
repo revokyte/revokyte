@@ -26,6 +26,7 @@ from .schema import Skin
 
 _SKIN_MODULES = {
     "SKIN_1280": ".skin_1280x720",
+    "SKIN_1280X800": ".skin_1280x800",
     "SKIN_1024": ".skin_1024x600",
     "SKIN_800": ".skin_800x480",
     # Car-specific skins. Same resolution as their base skin; the registry
@@ -122,6 +123,7 @@ def reset_skin_overrides() -> None:
 __all__ = [
     "Skin",
     "SKIN_1280",
+    "SKIN_1280X800",
     "SKIN_1024",
     "SKIN_800",
     "active_skin",

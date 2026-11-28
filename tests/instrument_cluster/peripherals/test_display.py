@@ -7,6 +7,7 @@ from instrument_cluster.peripherals.display import (
     RPI_DISPLAY_2,
     WAVESHARE_5,
     WAVESHARE_7,
+    WAVESHARE_7_E,
     _match_by_resolution,
     _resolve_profile,
 )
@@ -24,6 +25,7 @@ def _finger_down(nx: float, ny: float) -> pygame.event.Event:
     [
         ((720, 1280), RPI_DISPLAY_2),
         ((1024, 600), WAVESHARE_7),
+        ((1280, 800), WAVESHARE_7_E),
         ((800, 480), WAVESHARE_5),
     ],
 )
@@ -55,6 +57,14 @@ def test_resolve_on_pi_detects_waveshare_5(monkeypatch):
     assert _resolve_profile("auto").name == WAVESHARE_5
 
 
+def test_resolve_on_pi_detects_waveshare_7_e(monkeypatch):
+    # The DDU 10 case's panel. Before it had a profile it fell through to the
+    # Pi Display 2 default: a 1280x720 frame turned by 270 degrees.
+    monkeypatch.setattr(display, "is_raspberry_pi", lambda: True)
+    monkeypatch.setattr(display, "_detect_physical_size", lambda: (1280, 800))
+    assert _resolve_profile("auto").name == WAVESHARE_7_E
+
+
 def test_resolve_on_pi_unrecognized_size_defaults_to_display_2(monkeypatch):
     monkeypatch.setattr(display, "is_raspberry_pi", lambda: True)
     monkeypatch.setattr(display, "_detect_physical_size", lambda: (640, 480))
@@ -64,9 +74,12 @@ def test_resolve_on_pi_unrecognized_size_defaults_to_display_2(monkeypatch):
 # --- Profile invariants ---
 
 
-def test_waveshare_5_renders_natively():
-    profile = _resolve_profile(WAVESHARE_5)
-    assert profile.physical_size == (800, 480)
+@pytest.mark.parametrize(
+    "name, size", [(WAVESHARE_5, (800, 480)), (WAVESHARE_7_E, (1280, 800))]
+)
+def test_waveshare_panels_render_natively(name, size):
+    profile = _resolve_profile(name)
+    assert profile.physical_size == size
     assert profile.logical_size == profile.physical_size
     assert not profile.uses_hardware_renderer
     assert profile.rotation == 0

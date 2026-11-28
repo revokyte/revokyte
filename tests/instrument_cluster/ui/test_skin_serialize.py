@@ -16,9 +16,10 @@ from instrument_cluster.ui.skins import (
     SKIN_1024,
     SKIN_1280,
     SKIN_1280_CAR3588,
+    SKIN_1280X800,
     set_skin_override,
 )
-from instrument_cluster.ui.skins.serialize import emit_skin_module
+from instrument_cluster.ui.skins.serialize import emit_skin_module, skin_symbol
 
 
 def _exec_emitted(text: str, tmp_path, stem: str, var: str):
@@ -35,12 +36,14 @@ def _exec_emitted(text: str, tmp_path, stem: str, var: str):
 
 
 @pytest.mark.parametrize("skin", [SKIN_1280, SKIN_1280_CAR3588], ids=lambda s: s.name)
-@pytest.mark.parametrize("size", [(1024, 600), (800, 480), (1920, 1080)], ids=lambda s: f"{s[0]}x{s[1]}")
+@pytest.mark.parametrize(
+    "size", [(1024, 600), (800, 480), (1280, 800), (1920, 1080)], ids=lambda s: f"{s[0]}x{s[1]}"
+)
 def test_seeding_scales_and_keeps_constants(skin, size, tmp_path):
     w, h = size
     fx, fy = w / skin.width, h / skin.height
     text = emit_skin_module(skin, size=size, scale=(fx, fy, min(fx, fy)))
-    var = f"SKIN_{w}" + (f"_CAR{skin.car_id}" if skin.car_id is not None else "")
+    var = skin_symbol(w, h, skin.car_id)
     seeded = _exec_emitted(text, tmp_path, f"skin_seed_{w}_{skin.car_id}", var)
 
     assert seeded.size == size
@@ -56,8 +59,17 @@ def test_seeding_scales_and_keeps_constants(skin, size, tmp_path):
     assert seeded.style.header_font_size % 8 == 0
 
 
+def test_skin_symbols_stay_unique_per_resolution():
+    # 1280x720 and 1280x800 share a width: named by width alone, seeding the
+    # second one emitted a second SKIN_1280 that shadowed the first.
+    assert skin_symbol(1280, 720) == "SKIN_1280"
+    assert skin_symbol(1280, 800) == "SKIN_1280X800"
+    assert skin_symbol(1280, 720, 3588) == "SKIN_1280_CAR3588"
+    assert skin_symbol(1024, 600) == "SKIN_1024" and skin_symbol(800, 480) == "SKIN_800"
+
+
 @pytest.mark.parametrize(
-    "skin", [SKIN_1280, SKIN_1024, SKIN_800], ids=lambda s: s.name
+    "skin", [SKIN_1280, SKIN_1280X800, SKIN_1024, SKIN_800], ids=lambda s: s.name
 )
 def test_verbatim_round_trip(skin, tmp_path):
     text = emit_skin_module(skin, docstring="round-trip test emission")
@@ -73,7 +85,7 @@ def test_verbatim_round_trip(skin, tmp_path):
     sys.modules[spec.name] = module
     try:
         spec.loader.exec_module(module)
-        rebuilt = getattr(module, f"SKIN_{skin.width}")
+        rebuilt = getattr(module, skin_symbol(skin.width, skin.height))
     finally:
         del sys.modules[spec.name]
 

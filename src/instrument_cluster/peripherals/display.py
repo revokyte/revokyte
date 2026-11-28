@@ -17,6 +17,8 @@ Supported panels:
   landscape. Logical 1280 x 720, rotated 270 deg onto the panel by the GPU
   renderer (1:1 pixels, no resampling).
 * **Waveshare 7" DSI** – 1024 x 600 landscape panel, rendered natively.
+* **Waveshare 7inch DSI LCD (E)** – 1280 x 800 landscape panel, rendered
+  natively: the panel of the DDU 10 case (revokyte-carrier).
 * **Waveshare 5" DSI** – 800 x 480 landscape panel, rendered natively.
 * **Dev** – a resizable desktop window (also the PC app). The window opens
   at 1280 x 720 and pygame's SCALED mode stretches the logical surface to
@@ -57,6 +59,7 @@ LOGICAL_SIZE = DESIGN_SIZE
 RPI_DISPLAY_2 = "rpi_display_2"
 RPI_DISPLAY_2_SW = "rpi_display_2_sw"
 WAVESHARE_7 = "waveshare_7"
+WAVESHARE_7_E = "waveshare_7e"
 WAVESHARE_5 = "waveshare_5"
 DEV = "dev"
 
@@ -187,6 +190,21 @@ _PROFILES = {
         # CPU-rendered frame as one texture cannot.
         renderer="software",
     ),
+    WAVESHARE_7_E: DisplayProfile(
+        name=WAVESHARE_7_E,
+        # Waveshare 7inch DSI LCD (E), SKU 29112: the panel of the DDU 10
+        # case. Native landscape panel, rendered at panel resolution with
+        # its own skin (skin_1280x800.py), on the software path like the
+        # other Waveshare panels (measured there; unmeasured on this one).
+        # The case mounts it turned by 180 degrees; that turn is made below
+        # the app, in cmdline.txt (video=DSI-1:1280x800M@60,rotate=180,
+        # touch through the libinput calibration matrix), so the app sees
+        # an upright landscape panel and rotation stays 0 here.
+        physical_size=(1280, 800),
+        logical_size=(1280, 800),
+        rotation=0,
+        renderer="software",
+    ),
     WAVESHARE_5: DisplayProfile(
         name=WAVESHARE_5,
         physical_size=(800, 480),
@@ -284,6 +302,7 @@ def _match_by_resolution(size: tuple[int, int]) -> DisplayProfile | None:
     for profile in (
         _PROFILES[RPI_DISPLAY_2],
         _PROFILES[WAVESHARE_7],
+        _PROFILES[WAVESHARE_7_E],
         _PROFILES[WAVESHARE_5],
     ):
         if profile.physical_size == size:

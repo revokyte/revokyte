@@ -25,7 +25,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--skin",
-        choices=["1280x720", "1024x600", "800x480"],
+        choices=["1280x720", "1280x800", "1024x600", "800x480"],
         default="1280x720",
         help="skin selected at startup",
     )

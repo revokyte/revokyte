@@ -9,6 +9,7 @@ from instrument_cluster.ui.skins import (
     SKIN_1024,
     SKIN_1280,
     SKIN_1280_CAR3588,
+    SKIN_1280X800,
 )
 
 from . import paths, persist, uikit, viewhost as viewhost_mod
@@ -86,10 +87,11 @@ class EditorApp:
         self.skin_docs = [
             SkinDocument(SKIN_1280),
             SkinDocument(SKIN_1280_CAR3588),
+            SkinDocument(SKIN_1280X800),
             SkinDocument(SKIN_1024),
             SkinDocument(SKIN_800),
         ]
-        self.skin_index = {"1280x720": 0, "1024x600": 1, "800x480": 2}.get(skin, 0)
+        self.skin_index = {"1280x720": 0, "1280x800": 2, "1024x600": 3, "800x480": 4}.get(skin, 0)
         self.palette_doc = PaletteDocument()
         self.icons_doc = IconsDocument()
         self.undo = UndoStack()
