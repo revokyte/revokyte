@@ -7,7 +7,9 @@ Renders the standard dashboard with demo telemetry on any display profile:
 Interactive by default (Q quits). ``--shot PATH`` runs headless on the SDL
 dummy driver: the demo session plays for ``--settle`` seconds so the gauges
 hold real values, one frame is saved as a PNG, and the process exits — so a
-skin edit can be eyeballed (or diffed) without hardware:
+skin edit can be eyeballed (or diffed) without hardware. A GPU profile
+(rpi_display_2, waveshare_7e) is shot unrotated on the software path, as the
+dummy driver has no OpenGL:
 
     python tools/preview_dashboard.py --display waveshare_5 \
         --shot /tmp/dash_800.png
@@ -26,6 +28,25 @@ def _write_config(path: Path, status_lights: bool) -> None:
         json.dumps({"telemetry_mode": "demo", "status_lights": status_lights})
     )
     os.environ["IC_CONFIG_PATH"] = str(path)
+
+
+def _flatten_gpu_profile(name: str) -> None:
+    """Headless shots run on SDL's dummy driver, which has no OpenGL, so a
+    GPU profile (rpi_display_2, waveshare_7e) could not open its window. A
+    shot is about the skin, not the panel's rotation: swap in the same
+    logical size on the software path, unrotated, for this process."""
+    from dataclasses import replace
+
+    from instrument_cluster.peripherals import display as display_mod
+
+    profile = display_mod._PROFILES.get(name)
+    if profile is not None and profile.uses_hardware_renderer:
+        display_mod._PROFILES[name] = replace(
+            profile,
+            physical_size=profile.logical_size,
+            rotation=0,
+            renderer="software",
+        )
 
 
 def main() -> None:
@@ -67,6 +88,8 @@ def main() -> None:
     from instrument_cluster.ui.window_layering import WindowManager
 
     pygame.init()
+    if args.shot:
+        _flatten_gpu_profile(args.display)
     display = Display(args.display)
     surface = display.surface
 

@@ -74,12 +74,18 @@ def test_resolve_on_pi_unrecognized_size_defaults_to_display_2(monkeypatch):
 # --- Profile invariants ---
 
 
-@pytest.mark.parametrize(
-    "name, size", [(WAVESHARE_5, (800, 480)), (WAVESHARE_7_E, (1280, 800))]
-)
-def test_waveshare_panels_render_natively(name, size):
-    profile = _resolve_profile(name)
-    assert profile.physical_size == size
+def test_waveshare_7_e_turns_on_the_gpu():
+    # Mounted upside down in the DDU 10 case; only the app can turn it (it
+    # draws straight to KMS), and only the GPU path rotates.
+    profile = _resolve_profile(WAVESHARE_7_E)
+    assert profile.physical_size == profile.logical_size == (1280, 800)
+    assert profile.uses_hardware_renderer
+    assert profile.rotation == 180
+
+
+def test_waveshare_5_renders_natively():
+    profile = _resolve_profile(WAVESHARE_5)
+    assert profile.physical_size == (800, 480)
     assert profile.logical_size == profile.physical_size
     assert not profile.uses_hardware_renderer
     assert profile.rotation == 0
@@ -94,6 +100,14 @@ def test_to_logical_landscape_is_passthrough():
     assert profile.to_logical(_finger_down(0.0, 0.0)) == (0, 0)
     assert profile.to_logical(_finger_down(0.5, 0.5)) == (lw // 2, lh // 2)
     assert profile.to_logical(_finger_down(1.0, 1.0)) == (lw, lh)
+
+
+def test_to_logical_upside_down_panel_mirrors_both_axes():
+    profile = _resolve_profile(WAVESHARE_7_E)
+    lw, lh = profile.logical_size
+    assert profile.to_logical(_finger_down(0.0, 0.0)) == (lw, lh)
+    assert profile.to_logical(_finger_down(1.0, 1.0)) == (0, 0)
+    assert profile.to_logical(_finger_down(0.25, 0.75)) == (lw * 3 // 4, lh // 4)
 
 
 def test_to_logical_rotated_panel_inverts_x():
