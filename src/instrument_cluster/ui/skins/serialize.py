@@ -29,6 +29,8 @@ def snap_pixel_font(v: float) -> int:
 def _scale_scalar(value, axis: str, fx: float, fy: float, fu: float):
     if axis in ("family", "color"):
         return value  # FontFamily / Color member name — resolution-independent
+    if axis == "const":
+        return value  # counts, ratios, and string choices like rpm_variant
     sign = -1 if value < 0 else 1
     mag = abs(value)
     if axis == "x":
@@ -41,8 +43,6 @@ def _scale_scalar(value, axis: str, fx: float, fy: float, fu: float):
         return snap_even(mag * fu)
     if axis == "font_pixel":
         return snap_pixel_font(mag * fu)
-    if axis == "const":
-        return value
     raise ValueError(f"scalar field with axis {axis!r}")
 
 
@@ -111,6 +111,18 @@ def _class_names(obj) -> set[str]:
     return names
 
 
+# The first panels' skins are named by width alone, and code imports them by
+# those names. A width can carry more than one resolution (1280x720 and
+# 1280x800), so every other skin is named by its full resolution.
+_WIDTH_ONLY_NAMES = {(1280, 720), (1024, 600), (800, 480)}
+
+
+def skin_symbol(width: int, height: int, car_id: int | None = None) -> str:
+    """The module-level name of the skin for ``width`` x ``height`` (and car)."""
+    var = f"SKIN_{width}" if (width, height) in _WIDTH_ONLY_NAMES else f"SKIN_{width}X{height}"
+    return var if car_id is None else f"{var}_CAR{car_id}"
+
+
 def emit_skin_module(
     skin: Skin,
     *,
@@ -128,14 +140,13 @@ def emit_skin_module(
     skin's own.
     """
     w, h = size if size is not None else skin.size
-    var = f"SKIN_{w}"
-    head = [f'name="{w}x{h}",', f"size=({w}, {h}),"]
     # A car skin shares its resolution with the panel default, so both the
     # module symbol and Skin.name have to carry the car too — otherwise the
     # editor's save path emits a second definition of SKIN_<w> and the file
     # silently shadows the base skin.
+    var = skin_symbol(w, h, skin.car_id)
+    head = [f'name="{w}x{h}",', f"size=({w}, {h}),"]
     if skin.car_id is not None:
-        var = f"{var}_CAR{skin.car_id}"
         head[0] = f'name="{w}x{h}-car{skin.car_id}",'
         head.insert(1, f"car_id={skin.car_id},")
     lines: list[str] = []

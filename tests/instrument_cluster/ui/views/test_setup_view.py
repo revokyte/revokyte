@@ -161,7 +161,7 @@ def test_scrollbar_track_has_equal_top_and_bottom_margins(view):
     assert view.scrollbar.viewport_rect().bottom == skin.height
 
 
-@pytest.mark.parametrize("profile", ["dev", "waveshare_7", "waveshare_5"])
+@pytest.mark.parametrize("profile", ["dev", "waveshare_7e", "waveshare_7", "waveshare_5"])
 def test_open_dropdown_stays_clear_of_the_header_line(
     tmp_path, monkeypatch, force_profile, profile
 ):

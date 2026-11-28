@@ -27,6 +27,7 @@ from . import demo_data
 #: the skin targets; forcing it is what makes active_skin() resolve).
 PROFILE_FOR_SIZE = {
     (1280, 720): "dev",
+    (1280, 800): "waveshare_7e",
     (1024, 600): "waveshare_7",
     (800, 480): "waveshare_5",
 }

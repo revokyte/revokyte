@@ -7,6 +7,7 @@ from instrument_cluster.peripherals.display import (
     RPI_DISPLAY_2,
     WAVESHARE_5,
     WAVESHARE_7,
+    WAVESHARE_7_E,
     _match_by_resolution,
     _resolve_profile,
 )
@@ -24,6 +25,7 @@ def _finger_down(nx: float, ny: float) -> pygame.event.Event:
     [
         ((720, 1280), RPI_DISPLAY_2),
         ((1024, 600), WAVESHARE_7),
+        ((1280, 800), WAVESHARE_7_E),
         ((800, 480), WAVESHARE_5),
     ],
 )
@@ -55,6 +57,14 @@ def test_resolve_on_pi_detects_waveshare_5(monkeypatch):
     assert _resolve_profile("auto").name == WAVESHARE_5
 
 
+def test_resolve_on_pi_detects_waveshare_7_e(monkeypatch):
+    # The DDU 10 case's panel. Before it had a profile it fell through to the
+    # Pi Display 2 default: a 1280x720 frame turned by 270 degrees.
+    monkeypatch.setattr(display, "is_raspberry_pi", lambda: True)
+    monkeypatch.setattr(display, "_detect_physical_size", lambda: (1280, 800))
+    assert _resolve_profile("auto").name == WAVESHARE_7_E
+
+
 def test_resolve_on_pi_unrecognized_size_defaults_to_display_2(monkeypatch):
     monkeypatch.setattr(display, "is_raspberry_pi", lambda: True)
     monkeypatch.setattr(display, "_detect_physical_size", lambda: (640, 480))
@@ -62,6 +72,15 @@ def test_resolve_on_pi_unrecognized_size_defaults_to_display_2(monkeypatch):
 
 
 # --- Profile invariants ---
+
+
+def test_waveshare_7_e_turns_on_the_gpu():
+    # Mounted upside down in the DDU 10 case; only the app can turn it (it
+    # draws straight to KMS), and only the GPU path rotates.
+    profile = _resolve_profile(WAVESHARE_7_E)
+    assert profile.physical_size == profile.logical_size == (1280, 800)
+    assert profile.uses_hardware_renderer
+    assert profile.rotation == 180
 
 
 def test_waveshare_5_renders_natively():
@@ -81,6 +100,14 @@ def test_to_logical_landscape_is_passthrough():
     assert profile.to_logical(_finger_down(0.0, 0.0)) == (0, 0)
     assert profile.to_logical(_finger_down(0.5, 0.5)) == (lw // 2, lh // 2)
     assert profile.to_logical(_finger_down(1.0, 1.0)) == (lw, lh)
+
+
+def test_to_logical_upside_down_panel_mirrors_both_axes():
+    profile = _resolve_profile(WAVESHARE_7_E)
+    lw, lh = profile.logical_size
+    assert profile.to_logical(_finger_down(0.0, 0.0)) == (lw, lh)
+    assert profile.to_logical(_finger_down(1.0, 1.0)) == (0, 0)
+    assert profile.to_logical(_finger_down(0.25, 0.75)) == (lw * 3 // 4, lh // 4)
 
 
 def test_to_logical_rotated_panel_inverts_x():

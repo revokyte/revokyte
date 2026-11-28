@@ -20,11 +20,12 @@ from instrument_cluster.ui.skins import (
     SKIN_800,
     SKIN_1024,
     SKIN_1280,
+    SKIN_1280X800,
     active_skin,
 )
 from instrument_cluster.ui.skins.schema import axis_of, iter_px_fields
 
-ALL_SKINS = [SKIN_1280, SKIN_1024, SKIN_800]
+ALL_SKINS = [SKIN_1280, SKIN_1280X800, SKIN_1024, SKIN_800]
 
 
 # ---------------------------------------------------------------------------
@@ -36,6 +37,7 @@ ALL_SKINS = [SKIN_1280, SKIN_1024, SKIN_800]
         ("dev", SKIN_1280),
         ("rpi_display_2", SKIN_1280),
         ("waveshare_7", SKIN_1024),
+        ("waveshare_7e", SKIN_1280X800),
         ("waveshare_5", SKIN_800),
     ],
 )
@@ -197,7 +199,7 @@ def _plugin_classes():
     ]
 
 
-@pytest.mark.parametrize("profile", ["dev", "waveshare_7", "waveshare_5"], ids=str)
+@pytest.mark.parametrize("profile", ["dev", "waveshare_7e", "waveshare_7", "waveshare_5"], ids=str)
 @pytest.mark.parametrize("lights", [False, True], ids=["plain", "lights"])
 def test_dashboard_gauges_fit_per_skin(force_profile, profile, lights):
     import pygame

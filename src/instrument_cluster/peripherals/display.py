@@ -17,6 +17,9 @@ Supported panels:
   landscape. Logical 1280 x 720, rotated 270 deg onto the panel by the GPU
   renderer (1:1 pixels, no resampling).
 * **Waveshare 7" DSI** – 1024 x 600 landscape panel, rendered natively.
+* **Waveshare 7inch DSI LCD (E)** – 1280 x 800 landscape panel, the panel
+  of the DDU 10 case (revokyte-carrier), mounted upside down: native
+  resolution, turned 180 deg by the GPU renderer (1:1 pixels).
 * **Waveshare 5" DSI** – 800 x 480 landscape panel, rendered natively.
 * **Dev** – a resizable desktop window (also the PC app). The window opens
   at 1280 x 720 and pygame's SCALED mode stretches the logical surface to
@@ -57,6 +60,7 @@ LOGICAL_SIZE = DESIGN_SIZE
 RPI_DISPLAY_2 = "rpi_display_2"
 RPI_DISPLAY_2_SW = "rpi_display_2_sw"
 WAVESHARE_7 = "waveshare_7"
+WAVESHARE_7_E = "waveshare_7e"
 WAVESHARE_5 = "waveshare_5"
 DEV = "dev"
 
@@ -117,6 +121,10 @@ class DisplayProfile:
             # the logical y-axis and is inverted relative to the logical x-axis.
             x = (1.0 - nx) * lw
             y = ny * lh
+        elif self.rotation == 180:
+            # Landscape panel mounted upside down: both axes run backwards.
+            x = (1.0 - nx) * lw
+            y = (1.0 - ny) * lh
         else:
             x = nx * lw
             y = ny * lh
@@ -186,6 +194,28 @@ _PROFILES = {
         # atlas) would skip the upload and could still win; uploading a
         # CPU-rendered frame as one texture cannot.
         renderer="software",
+    ),
+    WAVESHARE_7_E: DisplayProfile(
+        name=WAVESHARE_7_E,
+        # Waveshare 7inch DSI LCD (E), SKU 29112: the panel of the DDU 10
+        # case, rendered at panel resolution with its own skin
+        # (skin_1280x800.py). The case mounts it upside down, and only the
+        # app can turn it: the app draws straight to KMS, which neither the
+        # overlay's rotation= nor cmdline's video=...,rotate= reaches (they
+        # turn the kernel console). The same split as the Pi Display 2.
+        #
+        # So the GPU path, the one that rotates (the software path flips
+        # dirty rects and cannot): rotation 180 turns the picture, and
+        # to_logical() mirrors touch on both axes. Unmeasured on this panel.
+        # On the Waveshare 7" (1024x600) this path cost more CPU than the
+        # software one (38.5% vs 29.0%) and SDL handed over touch already
+        # turned by 180 degrees; should that happen here too, the two turns
+        # cancel and to_logical() must not mirror for this panel - check
+        # touch on the bench before shipping.
+        physical_size=(1280, 800),
+        logical_size=(1280, 800),
+        rotation=180,
+        renderer="gpu",
     ),
     WAVESHARE_5: DisplayProfile(
         name=WAVESHARE_5,
@@ -284,6 +314,7 @@ def _match_by_resolution(size: tuple[int, int]) -> DisplayProfile | None:
     for profile in (
         _PROFILES[RPI_DISPLAY_2],
         _PROFILES[WAVESHARE_7],
+        _PROFILES[WAVESHARE_7_E],
         _PROFILES[WAVESHARE_5],
     ):
         if profile.physical_size == size:
