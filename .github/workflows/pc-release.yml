@@ -161,11 +161,13 @@ jobs:
         run: |
           OUT=build/legal-info
           IGNORE="pip setuptools wheel pyinstaller pyinstaller-hooks-contrib altgraph macholib pefile pywin32-ctypes"
+          # Pinned: 6.0 fails with --with-license-file (KeyError: license_text).
+          PIP_LICENSES="pip-licenses==5.5.5"
           mkdir -p "$OUT/licenses"
-          pipx run pip-licenses --python "$APP_PY" \
+          pipx run "$PIP_LICENSES" --python "$APP_PY" \
             --format=csv --with-urls --ignore-packages $IGNORE \
             > "$OUT/manifest.csv"
-          pipx run pip-licenses --python "$APP_PY" \
+          pipx run "$PIP_LICENSES" --python "$APP_PY" \
             --format=plain-vertical --with-license-file --no-license-path \
             --ignore-packages $IGNORE \
             > "$OUT/licenses/python-packages.txt"
