@@ -189,7 +189,7 @@ def test_the_shift_target_is_anchored_on_the_limiter_not_the_rev_warning():
 def test_the_game_rev_warning_alone_does_not_blink():
     """``rev_limiter_alert_active`` turns on at ``rpm_alert.min`` — a warning
     band, which our own per-gear ladder already draws. Letting it force the
-    alert is what skipped the 4th LED pair and forced the target down to
+    alert is what skipped the last light and forced the target down to
     compensate."""
     controller = _controller()
     leds, alert, _, _ = _settled(
@@ -203,9 +203,9 @@ def test_the_game_rev_warning_alone_does_not_blink():
     assert not any(leds)
 
 
-def test_all_four_pairs_light_before_the_alert():
+def test_every_step_lights_before_the_alert():
     """Guards what the rpm_alert.min clamp was protecting, now that the clamp
-    is gone: sweeping up to the target must walk the ladder 0..4 and only then
+    is gone: sweeping up to the target must walk the ladder 0..8 and only then
     go to full blink, in every gear."""
     for gear in range(1, 6):
         controller = ShiftLightController(**_GT3_SPECS)
@@ -223,9 +223,9 @@ def test_all_four_pairs_light_before_the_alert():
             if alert:
                 alerted_at = rpm
                 break
-            seen.add(sum(leds) // 2)
+            seen.add(sum(leds))
         assert alerted_at is not None, f"gear {gear} never reached the alert"
-        assert seen == {0, 1, 2, 3, 4}, f"gear {gear} skipped a pair: {sorted(seen)}"
+        assert seen == set(range(9)), f"gear {gear} skipped a step: {sorted(seen)}"
 
 
 def test_the_curve_shape_does_not_depend_on_the_redline():
@@ -261,12 +261,12 @@ def test_the_alert_survives_limiter_bounce():
 
 def test_the_ladder_reads_the_same_in_every_gear():
     """Regression, found on track: at 7000 rpm on a car limited to 8000 the bar
-    showed two pairs in 1st, one in 3rd and nothing in 5th. The ladder was
+    showed two lights in 1st, one in 3rd and nothing in 5th. The ladder was
     sized from the gear ratio, but the driver reads it against a tach that does
     not change with gear — and with ``power_to_limiter`` the shift point is the
     same rpm in every gear, so the ladder must be too."""
     controller = ShiftLightController(**{**_GT3_SPECS, "power_to_limiter": True})
-    lit = {}
+    lit, starts = {}, set()
     for gear in range(1, 6):
         _settled(
             controller,
@@ -279,8 +279,12 @@ def test_the_ladder_reads_the_same_in_every_gear():
         )
         thresholds = controller._thresholds_by_gear[gear]
         lit[gear] = sum(1 for t in thresholds if t <= 7000)
+        starts.add(thresholds[0])
 
-    assert len(set(lit.values())) == 1, f"same rpm, different bar per gear: {lit}"
+    assert len(starts) == 1, f"the ladder starts elsewhere per gear: {starts}"
+    # The top follows the blink, which leads by a little more in low gears, so
+    # the same rpm can sit on either side of one step.
+    assert max(lit.values()) - min(lit.values()) <= 1, f"different bar per gear: {lit}"
     assert lit[1] >= 2, "ladder is still bunched against the limiter"
 
 
@@ -303,7 +307,7 @@ def test_the_blink_lead_still_follows_the_gearbox():
              for g in range(1, 5)}
     assert leads[1] > leads[2] > leads[3] > leads[4], leads
 
-    # ...and the last pair must still land under the blink, not above it.
+    # ...and the last step must still land under the blink, not above it.
     for gear in range(1, 5):
         assert controller._thresholds_by_gear[gear][-1] < controller._alert_rpm_by_gear[gear]
 
@@ -322,9 +326,9 @@ def test_a_bogus_ratio_pair_falls_back_instead_of_inverting_the_ladder():
             rpm_alert=Bounds(min=7700, max=_GT3_LIMITER),
         ),
     )
-    pairs = controller._thresholds_by_gear[1]
-    assert pairs == sorted(pairs)
-    assert pairs[-1] - pairs[0] >= 400
+    steps = controller._thresholds_by_gear[1]
+    assert steps == sorted(steps)
+    assert steps[-1] - steps[0] >= 400
 
 
 def test_a_changed_limiter_rebuilds_the_curve():

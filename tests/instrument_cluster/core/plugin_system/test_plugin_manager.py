@@ -484,6 +484,30 @@ class TestExclusiveProvider:
         assert plugin_ids(m) == {"exclusive-dash", "shift-lights"}
         assert m.active_provider() is by_id(m, "exclusive-dash")
 
+    def test_hardware_plugins_learn_about_the_provider(
+        self, tmp_path, granted_features, monkeypatch
+    ):
+        """...and one that cannot use its settings keeps running without."""
+        from instrument_cluster.plugins.shift_lights import ShiftLightsPlugin
+
+        seen = []
+
+        def provider_loaded(self, provider):
+            seen.append(provider)
+            raise ValueError("unusable settings")
+
+        monkeypatch.setattr(ShiftLightsPlugin, "provider_loaded", provider_loaded)
+        ext = tmp_path / "ext"
+        self.write_exclusive(ext)
+        m = make_manager(tmp_path, packaged_dir=PACKAGED_DIR, external=ext)
+        m.load_plugins()
+        assert seen == []
+
+        granted_features.add("gated_dash")
+        m.load_plugins()
+        assert seen == [m.active_provider()]
+        assert "shift-lights" in plugin_ids(m)
+
     def test_ungranted_provider_keeps_standard_dashboard(
         self, tmp_path, granted_features
     ):
