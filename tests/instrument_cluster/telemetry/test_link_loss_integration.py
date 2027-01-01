@@ -82,8 +82,9 @@ def test_a_silent_feed_goes_stale(link_over_udp):
     reader, sender, port = link_over_udp
     link = LinkSignal()
 
+    stamp = reader.latest().received_time
     _send(sender, port, 88.0)
-    frame = _await_frame(reader, reader.latest().received_time)
+    frame = _await_frame(reader, stamp)
     assert link.update(frame, {}, DT)[SignalKey.TELEMETRY_STALE] is False
 
     # Nothing more is sent — the socket goes quiet, as a crashed feed would.
@@ -97,8 +98,9 @@ def test_the_link_recovers_when_the_feed_returns(link_over_udp):
     reader, sender, port = link_over_udp
     link = LinkSignal()
 
+    stamp = reader.latest().received_time
     _send(sender, port, 50.0)
-    stamp = _await_frame(reader, reader.latest().received_time).received_time
+    stamp = _await_frame(reader, stamp).received_time
     assert _pump(link, reader, seconds=1.5)[SignalKey.TELEMETRY_STALE] is True
 
     _send(sender, port, 51.0)

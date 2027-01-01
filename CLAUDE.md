@@ -192,6 +192,11 @@ For performance, the OS image build Cython-compiles the vendored modules with th
 
 ### Shift points & the car databases
 
+How the LEDs lead up to the shift point (order, colors, at which rpm) is a
+`ShiftLightPattern` (`peripherals/shift_light_pattern.py`). An exclusive
+provider can bring its own with `shift_lights()`, and with it fixed rpm that
+replace the computed ones.
+
 The LED ladder's shift point is computed, not tabulated: `ShiftPointCalculator`
 (`core/vehicle/ecu.py`) finds where the next gear puts more torque at the
 wheels than the current one. Gear ratios cancel out of that comparison, so

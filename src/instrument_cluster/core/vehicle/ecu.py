@@ -132,19 +132,21 @@ _TARGET_LEAD_RPM_MAX: float = 250.0
 _CUE_LEAD_RPM_MIN: float = 80.0
 _CUE_LEAD_RPM_MAX: float = 400.0
 
-# Ladder width, as a fraction of the RPM the engine actually drops on the
-# upshift out of this gear. That drop is the natural car-and-gear-relative
-# scale — it narrows with every gear exactly as the old hand-fitted per-gear
-# multipliers tried to, but derived per car instead of guessed once for all of
-# them, so a 5700 rpm hatch and a 15000 rpm kart no longer share a corridor.
-# How far below the shift point the ladder starts, as a fraction of the rev
-# limiter. Deliberately **not** derived from the gear ratio: the driver reads
-# this bar against a tach that does not change with gear, and when a sender
-# sets power_to_limiter the shift point is the same rpm in every gear. Sizing
-# the ladder per gear made 7000 rpm show two pairs in 1st, one in 3rd and
-# nothing in 5th on the same car — the bar meant something different in every
-# gear. The gear-dependence that *is* real lives in the blink lead below.
-_CORRIDOR_FRAC_OF_LIMITER: float = 0.20
+# Where each of the 8 lights comes on, in percent of the shift point's rpm,
+# unless a design brings its own rpm. Deliberately **not** derived from the gear ratio: the
+# driver reads this bar against a tach that does not change with gear, and when
+# a sender sets power_to_limiter the shift point is the same rpm in every gear.
+# Sizing the ladder per gear made 7000 rpm show two lights in 1st, one in 3rd
+# and nothing in 5th on the same car — the bar meant something different in
+# every gear. The gear-dependence that *is* real lives in the blink lead below.
+#
+# The gaps never widen on the way up, so the ramp reads as accelerating all the
+# way into the shift. When a last step used to widen again, the bar snapped to
+# fully lit and then held there longer than the step before it. That reads as a
+# stall at the one moment that matters, and makes the full bar ambiguous — go
+# now, or is there more? The blink is the cue; a full bar means the next thing
+# to happen is the blink.
+STANDARD_RPM_PERCENT: tuple[float, ...] = (80, 84, 88, 91, 93, 95, 97, 99)
 
 # How far the blink leads the shift point, as a fraction of the RPM the engine
 # drops on the upshift. This is the part that must scale with gear: it is
@@ -168,19 +170,6 @@ _NO_RATIO_CUE_LEAD_FRAC: float = 0.02
 # which scales with the same gear ratio the climb rate does. At 0.15 the blink
 # lands within ~70 rpm of the ideal cue in every gear.
 _CUE_LEAD_FRAC: float = 0.15
-
-# Where each LED pair lights, as a fraction of the window below the shift
-# point. The gaps between them — and between the last pair and the blink —
-# must shrink monotonically, so the ramp reads as accelerating all the way
-# into the shift. These give 0.38 / 0.28 / 0.21 / 0.13 of the window.
-#
-# The previous [0.00, 0.35, 0.60, 0.75] spaced them 0.35 / 0.25 / 0.15 / 0.25:
-# the ramp tightened, then the final step *widened* again, so the bar snapped
-# to fully-lit and then held there longer than the step before it. That reads
-# as a stall at the one moment that matters, and makes the full pattern
-# ambiguous — go now, or is there more? The blink is the cue; a full bar means
-# the next thing to happen is the blink.
-_DEFAULT_SHIFT_FRACTIONS: list[float] = [0.00, 0.38, 0.66, 0.87]
 
 # Learning the real rev limiter.
 #
@@ -218,16 +207,6 @@ _ALERT_EXIT_HYSTERESIS_RPM: float = 200.0
 
 # Shift-alert blink period in seconds
 _BLINK_PERIOD_S: float = 0.10
-
-# RPM window size limits
-# Absolute bounds on the ladder width. These are a backstop against absurd
-# limiters, not a tuning knob: the corridor is already a fraction of the
-# limiter, so it scales on its own. They were much tighter when the corridor
-# came from the gear ratios, and that 1800 ceiling silently capped 115 of the
-# 540 cars in the table — every engine revving past ~9000 got the same ladder
-# as a 9000 rpm one, which is exactly the scaling this is supposed to provide.
-_WINDOW_RPM_MIN: float = 600.0
-_WINDOW_RPM_MAX: float = 3500.0
 
 # Gear-ratio change tolerance — avoids recreating ShiftPointCalculator on floating-point noise
 _RATIO_CHANGE_TOLERANCE: float = 1e-3
@@ -379,9 +358,17 @@ class ShiftLightController:
         redline_rpm=9000,
         power_to_limiter: bool = False,
         power_droop: float | None = None,
-        shiftlight_fractions: list[float] | None = None,
+        steps: int = len(STANDARD_RPM_PERCENT),
+        own_rpm: tuple[float, ...] | None = None,
+        own_rpm_by_gear: dict[int, tuple[float, ...]] | None = None,
         filter_window: int = 3,
     ):
+        """``steps``: into how many the ladder is divided, 8 or a divisor.
+
+        ``own_rpm`` replaces the computed ladder and shift point: the rpm of
+        each step, ascending, then the one at which the bar blinks.
+        ``own_rpm_by_gear`` has the same for the gears that differ.
+        """
         self.engine = EngineModel(
             max_power_kw,
             max_power_rpm,
@@ -398,13 +385,14 @@ class ShiftLightController:
 
         self._rpm_buffer = deque([0.0] * filter_window, maxlen=filter_window)
 
-        # Dynamic Window Config
-        self.window_rpm_min = _WINDOW_RPM_MIN
-        self.window_rpm_max = _WINDOW_RPM_MAX
-
-        # Progressive fractions: each LED pair lights when RPM crosses
-        # that fraction of the window below the shift point.
-        self.fractions = shiftlight_fractions or list(_DEFAULT_SHIFT_FRACTIONS)
+        # The ladder starts at this fraction of the shift point. The steps above
+        # keep their place between there and the blink.
+        rpm_percent = STANDARD_RPM_PERCENT[:: len(STANDARD_RPM_PERCENT) // steps]
+        first = rpm_percent[0]
+        self._ladder_start = first / 100.0
+        self.fractions = [(p - first) / (100.0 - first) for p in rpm_percent]
+        self._own_rpm = own_rpm
+        self._own_rpm_by_gear = own_rpm_by_gear or {}
 
         # hysteresis: prevents flicker around thresholds
         self.hys_rpm = _HYSTERESIS_RPM
@@ -424,7 +412,7 @@ class ShiftLightController:
         self._limiter = float(redline_rpm)
 
         # state
-        self._pair_count = 0
+        self._step_count = 0
         self._in_alert = False
         self._target_rpm = 0.0
         self._last_gear = 0
@@ -456,11 +444,6 @@ class ShiftLightController:
             return None
         return target * (1.0 - following / current)
 
-    def _compute_window_rpm(self, gear: int, shift_rpm: float) -> float:
-        """How much RPM the ladder spans below the shift point."""
-        base = _CORRIDOR_FRAC_OF_LIMITER * float(self._limiter)
-        return self._clamp(base, self.window_rpm_min, self.window_rpm_max)
-
     def _compute_alert_rpm(self, gear: int, shift_rpm: float) -> float:
         """RPM the bar starts blinking — the shift point, led by reaction time."""
         drop = self._upshift_drop_rpm(gear, shift_rpm)
@@ -471,10 +454,10 @@ class ShiftLightController:
         return shift_rpm - self._clamp(lead, _CUE_LEAD_RPM_MIN, _CUE_LEAD_RPM_MAX)
 
     def _compute_thresholds(self, gear: int, shift_rpm: float) -> list[float]:
-        start_rpm = shift_rpm - self._compute_window_rpm(gear, shift_rpm)
-        # The pairs run from that fixed low end up to the blink — so the bottom
+        start_rpm = shift_rpm * self._ladder_start
+        # The steps run from that fixed low end up to the blink — so the bottom
         # of the ladder is the same rpm in every gear, while the top follows
-        # the gear-dependent cue lead and the last pair always lands just under
+        # the gear-dependent cue lead and the last one always lands just under
         # the blink instead of leaving a gap.
         span = max(200.0, self._compute_alert_rpm(gear, shift_rpm) - start_rpm)
         return [start_rpm + f * span for f in self.fractions]
@@ -541,7 +524,7 @@ class ShiftLightController:
 
     def _reset_states_on_gear_change(self, gear: int):
         self._wot_max_rpm = 0.0
-        self._pair_count = 0
+        self._step_count = 0
         self._in_alert = False
         self._blink_t = 0.0
         self._blink_on = True
@@ -555,14 +538,14 @@ class ShiftLightController:
             self._blink_on = not self._blink_on
         return self._blink_on
 
-    def _update_pair_count(self, rpm: float, thresholds: list[float]) -> int:
+    def _update_step_count(self, rpm: float, thresholds: list[float]) -> int:
         """
         Schmitt-trigger state machine that maps
-        RPM to pair_count with hysteresis.
+        RPM to step_count with hysteresis.
         """
 
         # this is the state (memory)
-        pc = self._pair_count
+        pc = self._step_count
 
         # step up as RPM crosses the upper threshold
         while pc < len(thresholds) and rpm >= thresholds[pc]:
@@ -572,38 +555,13 @@ class ShiftLightController:
         while pc > 0 and rpm < (thresholds[pc - 1] - self.hys_rpm):
             pc -= 1
 
-        self._pair_count = pc
+        self._step_count = pc
         return pc
 
-    def calculate_lights(
-        self, frame: TelemetryFrame, dt: float | None = None
-    ) -> tuple[list[bool], bool, bool, bool]:
-        dt = (
-            _DEFAULT_DT_S if (dt is None or dt <= 0.0) else self._clamp(dt, 0.001, 0.05)
-        )
-
-        gear = frame.current_gear
-
-        # filter RPM to stop red bleeding (median by sort — np.median's
-        # dispatch overhead costs ~0.15 ms per 60 Hz frame on the Pi)
-        self._rpm_buffer.append(float(frame.engine_rpm))
-        buf = sorted(self._rpm_buffer)
-        mid = len(buf) // 2
-        rpm = buf[mid] if len(buf) % 2 else 0.5 * (buf[mid - 1] + buf[mid])
-
-        tcs_active = frame.flags.tcs_active
-        asm_active = frame.flags.asm_active
-
-        if gear <= 0:
-            # neutral / reverse -> no shift lights
-            self._pair_count = 0
-            self._in_alert = False
-            return [False] * 8, False, False, False
-
-        # reset on gear change
-        if gear != self._last_gear:
-            self._reset_states_on_gear_change(gear)
-
+    def _computed_ladder(
+        self, frame: TelemetryFrame, rpm: float, gear: int
+    ) -> tuple[list[float], float]:
+        """The rpm of each step and of the blink, for this car in this gear."""
         self._learn_limiter(frame, rpm, gear)
 
         # update redline from telemetry; keep the DB redline if the frame
@@ -663,7 +621,7 @@ class ShiftLightController:
             shift_rpm = min(float(self.calculator.get_optimal_rpm(gear)), shift_rpm)
 
         # Deliberately *not* clamped to rpm_alert.min. That clamp existed so
-        # the 4th LED pair could not be skipped when the game's own
+        # the last light could not be skipped when the game's own
         # rev_limiter_alert_active preempted the ladder — a real bug, but it
         # was fixed by dragging the target down to the game's warning rpm,
         # ~500 below the limiter, on every car. The interloper is gone
@@ -685,7 +643,7 @@ class ShiftLightController:
             # An offline sweep can only use the fabricated redline column.
             self._logger.info(
                 "shift point: gear %d  limiter %.0f%s  target %.0f (%.0f%%)  "
-                "blink %.0f  pairs %s  game warns at %s",
+                "blink %.0f  steps %s  game warns at %s",
                 gear,
                 limiter,
                 ""
@@ -698,8 +656,42 @@ class ShiftLightController:
                 round(frame.rpm_alert.min) if frame.rpm_alert else "n/a",
             )
 
-        thresholds = self._thresholds_by_gear[gear]
-        alert_rpm = self._alert_rpm_by_gear[gear]
+        return self._thresholds_by_gear[gear], self._alert_rpm_by_gear[gear]
+
+    def calculate_lights(
+        self, frame: TelemetryFrame, dt: float | None = None
+    ) -> tuple[list[bool], bool, bool, bool]:
+        dt = (
+            _DEFAULT_DT_S if (dt is None or dt <= 0.0) else self._clamp(dt, 0.001, 0.05)
+        )
+
+        gear = frame.current_gear
+
+        # filter RPM to stop red bleeding (median by sort — np.median's
+        # dispatch overhead costs ~0.15 ms per 60 Hz frame on the Pi)
+        self._rpm_buffer.append(float(frame.engine_rpm))
+        buf = sorted(self._rpm_buffer)
+        mid = len(buf) // 2
+        rpm = buf[mid] if len(buf) % 2 else 0.5 * (buf[mid - 1] + buf[mid])
+
+        tcs_active = frame.flags.tcs_active
+        asm_active = frame.flags.asm_active
+
+        if gear <= 0:
+            # neutral / reverse -> no shift lights
+            self._step_count = 0
+            self._in_alert = False
+            return [False] * 8, False, False, False
+
+        # reset on gear change
+        if gear != self._last_gear:
+            self._reset_states_on_gear_change(gear)
+
+        if self._own_rpm is not None:
+            *thresholds, alert_rpm = self._own_rpm_by_gear.get(gear, self._own_rpm)
+            self._target_rpm = alert_rpm
+        else:
+            thresholds, alert_rpm = self._computed_ladder(frame, rpm, gear)
 
         # The alert is ours alone. The game's rev_limiter_alert_active turns
         # on at rpm_alert.min — that is a warning band, and our own ladder
@@ -721,16 +713,15 @@ class ShiftLightController:
 
         if self._in_alert:
             on = self._update_blink(dt)
-            return ([True] * 8 if on else [False] * 8), True, False, False
+            return [on] * len(thresholds), True, False, False
 
-        pairs = self._update_pair_count(rpm, thresholds)
+        # One per step; which LEDs a step lights is up to the pattern
+        # (peripherals/shift_light_pattern.py).
+        lit = self._update_step_count(rpm, thresholds)
+        steps = [i < lit for i in range(len(thresholds))]
 
-        leds = [False] * 8
-        for i in range(pairs):
-            leds[i] = leds[7 - i] = True
-
-        # return leds, False, tcs_active, asm_active
-        return leds, False, False, False
+        # return steps, False, tcs_active, asm_active
+        return steps, False, False, False
 
     @property
     def target_rpm(self) -> float:

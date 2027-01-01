@@ -66,6 +66,9 @@ class GenericPlugin(abc.ABC):
     duck-types against for its page dots, footer label, and swipe gesture.
     No pages (or no provider) means the single built-in view.
 
+    ``shift_lights() -> dict | None`` — how the shift lights lead up to the
+    shift point (``ShiftLightPattern.from_spec``); None keeps the standard.
+
     ``@classmethod background_sync(cls, ctx: SyncContext) -> SyncOutcome``
     — periodic backend sync, dispatched by an extension for every
     feature-granted candidate class that defines it, independent of
@@ -108,6 +111,10 @@ class GenericPlugin(abc.ABC):
     def get_signal(self, key: str, default: Any = 0.0) -> Any:
         """Get a value from the vehicle bus (frame attrs → signals → app_state)."""
         return self.bus.get_signal(key, default)
+
+    def provider_loaded(self, provider: "GenericPlugin") -> None:
+        """Called after ``setup()`` of every plugin when an exclusive
+        provider is loaded. For hardware plugins that take settings from it."""
 
     @abc.abstractmethod
     def setup(self) -> None:

@@ -186,6 +186,15 @@ class PluginManager:
                 self.logger.warning(f"Failed to load plugin '{plugin_id}': {e}")
 
         self.plugins = loaded
+        provider = self.active_provider()
+        if provider is not None:
+            for plugin in loaded:
+                try:
+                    plugin.provider_loaded(provider)
+                except Exception as e:
+                    self.logger.warning(
+                        f"Plugin '{plugin.name}' keeps its standard settings: {e}"
+                    )
         self.generation += 1
 
     def _discover_packaged(self):

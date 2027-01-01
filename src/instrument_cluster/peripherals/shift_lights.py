@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from ..telemetry.models import TelemetryFrame
 from ..ui.colors import Color
 from .ledbar import LEDBar, create_ledbar
+from .shift_light_pattern import STANDARD, ShiftLightPattern
 
 
 class ShiftLights:
@@ -41,12 +42,8 @@ class ShiftLights:
         self._profile_key: tuple | None = None
         self.controller = None
 
-        self.colors = [
-            Color.GREEN.rgb(),
-            Color.GREEN.rgb(),
-            Color.ORANGE.rgb(),
-            Color.RED.rgb(),
-        ]
+        # To be set before the first update: the controller is built from it.
+        self.pattern: ShiftLightPattern = STANDARD
 
         # cache to track the current color of every pixel
         # prevents sending data to hardware when nothing has changed
@@ -111,20 +108,9 @@ class ShiftLights:
 
         if is_alert:
             if any(lights):
-                red = Color.RED.rgb()
-                target_state[:n] = [red] * n
+                target_state[:n] = [self.pattern.shift_color] * n
         else:
-            on_count = sum(lights) // 2
-
-            for p in range(n // 2):
-                if p < on_count:
-                    color = self.colors[p]
-
-                    left = p
-                    right = n - 1 - p
-
-                    target_state[left] = color
-                    target_state[right] = color
+            target_state[:n] = self.pattern.pixels(sum(lights), n)
 
             if is_tcs:
                 orange = Color.ORANGE.rgb()
@@ -183,7 +169,12 @@ class ShiftLights:
             car_class.get("aspiration"), car_class.get("car_type")
         )
 
-        self.controller = ShiftLightController(**car_data)
+        self.controller = ShiftLightController(
+            **car_data,
+            steps=len(self.pattern.colors),
+            own_rpm=self.pattern.rpm,
+            own_rpm_by_gear=self.pattern.rpm_by_gear,
+        )
         self._profile_key = profile_key
         self._force_render_next_frame()
 
