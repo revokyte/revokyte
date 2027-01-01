@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ..telemetry.gt7_discovery import Discovery
     from ..telemetry.reader_protocol import TelemetryReaderProtocol
 
 # Where every feed re-emits its NDJSON, and where the app's UdpJsonlReader
@@ -60,6 +61,16 @@ class PcAgent:
 
 
 @dataclass(frozen=True)
+class ConsoleFinder:
+    """How to find the device a feed reads from, without its address typed."""
+
+    device: str  # what the search screen calls it, e.g. "PlayStation"
+    # (duration=seconds, listen=bool) -> a running search. Raises OSError when
+    # the feed's own port is taken; listen=False does without that port.
+    open: Callable[..., Discovery]
+
+
+@dataclass(frozen=True)
 class FeedDescriptor:
     """Everything the install flow needs to fetch, verify, configure and label
     one telemetry feed. Pure data — no behavior beyond building its env file."""
@@ -95,6 +106,10 @@ class FeedDescriptor:
     # and this port for the player to enter into the game, instead of
     # prompting for an address to type here (see ListenerSetupState).
     listener_port: int | None = None
+    # Set when the game's device answers a broadcast, so Setup can search for
+    # it instead of asking for its address, and a device that got a new
+    # address is found again (see console_search.py). None = type the address.
+    finder: ConsoleFinder | None = None
 
     @property
     def install_dir(self) -> str:
@@ -115,6 +130,12 @@ def _granturismo_direct_reader(ip: str) -> TelemetryReaderProtocol:
     from ..telemetry.gt7_direct import Gt7DirectReader
 
     return Gt7DirectReader(ip)
+
+
+def _granturismo_discovery(**options) -> Discovery:
+    from ..telemetry.gt7_discovery import Discovery
+
+    return Discovery(**options)
 
 
 def _acc_env(ip: str) -> str:
@@ -167,6 +188,7 @@ FEEDS: list[FeedDescriptor] = [
         # Signed with the granturismo repo's Ed25519 release key (GT_SIGNING_KEY secret)
         signing_pubkey_b64=GRANTURISMO_SIGNING_PUBKEY_B64,
         direct_reader=_granturismo_direct_reader,
+        finder=ConsoleFinder(device="PlayStation", open=_granturismo_discovery),
     ),
     FeedDescriptor(
         id="acc",

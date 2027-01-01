@@ -52,9 +52,9 @@ def test_acc_opens_the_pairing_screen_on_the_appliance(monkeypatch):
                       AgentSetupState)
 
 
-def test_a_feed_without_an_agent_still_goes_to_ip_entry(monkeypatch):
-    assert isinstance(_select("granturismo", on_pi=True, monkeypatch=monkeypatch),
-                      EnterIPState)
+def test_a_feed_without_an_agent_is_not_paired(monkeypatch):
+    state = _select("granturismo", on_pi=True, monkeypatch=monkeypatch)
+    assert not isinstance(state, AgentSetupState)
 
 
 def test_desktop_gets_the_pairing_screen_too(monkeypatch):

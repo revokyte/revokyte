@@ -175,6 +175,18 @@ class SetupState(State):
                 )
                 return True
 
+            # A device that answers a broadcast is searched for; its address
+            # is only typed when the search comes back empty.
+            if descriptor is not None and descriptor.finder is not None:
+                from .find_console_state import FindConsoleState
+
+                self.state_manager.change_state(
+                    FindConsoleState(
+                        state_manager=self.state_manager, descriptor=descriptor
+                    )
+                )
+                return True
+
             self.state_manager.change_state(
                 EnterIPState(
                     state_manager=self.state_manager,

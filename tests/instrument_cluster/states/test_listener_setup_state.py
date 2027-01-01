@@ -6,7 +6,6 @@ import pytest
 from instrument_cluster.addons.feeds import telemetry_choices
 from instrument_cluster.config import ConfigManager
 from instrument_cluster.states import listener_setup_state as module
-from instrument_cluster.states.enter_ip_state import EnterIPState
 from instrument_cluster.states.install_state import InstallState
 from instrument_cluster.states.listener_setup_state import ListenerSetupState
 from instrument_cluster.states.setup_state import SetupState
@@ -53,10 +52,6 @@ def _select(feed_id: str):
 
 def test_listener_feed_opens_the_address_screen():
     assert isinstance(_select("forza-horizon-6"), ListenerSetupState)
-
-
-def test_a_connector_feed_still_goes_to_ip_entry():
-    assert isinstance(_select("granturismo"), EnterIPState)
 
 
 def test_shows_this_devices_own_address_and_configured_port(screen, monkeypatch):

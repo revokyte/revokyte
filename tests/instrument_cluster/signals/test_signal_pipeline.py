@@ -80,6 +80,34 @@ def test_direct_host_change_starts_a_fresh_session(monkeypatch):
     assert pipeline._pending_reset is True
 
 
+def test_a_paused_feed_reads_again_after_the_next_sync(monkeypatch):
+    """The console search borrows the port; stopped readers can't restart."""
+    pipeline = SignalPipeline()
+    pipeline._last_mode = TelemetryMode.DIRECT
+    pipeline._last_direct_host = "192.168.1.10"
+    cfg = ConfigManager.get_config()
+    cfg.telemetry_mode = TelemetryMode.DIRECT.value
+    cfg.direct_host = "192.168.1.10"
+    calls = []
+    monkeypatch.setattr(pipeline.telemetry, "stop", lambda: calls.append("stop"))
+    monkeypatch.setattr(
+        pipeline.telemetry, "refresh_direct", lambda: calls.append("refresh")
+    )
+
+    pipeline.pause_feed()
+    pipeline.sync_mode()
+    pipeline.sync_mode()
+
+    assert calls == ["stop", "refresh"]
+    assert pipeline._pending_reset is False, "same console, same session"
+
+
+def test_pausing_leaves_other_sources_running(monkeypatch):
+    pipeline = SignalPipeline()
+    monkeypatch.setattr(pipeline.telemetry, "stop", lambda: pytest.fail("stopped"))
+    pipeline.pause_feed()
+
+
 def test_udp_bind_host_change_starts_a_fresh_session(monkeypatch):
     """The agent pairing flow flips udp_host 127.0.0.1 -> 0.0.0.0 while the
     mode stays UDP. Regression: the reader kept its boot-time loopback bind

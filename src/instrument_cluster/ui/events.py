@@ -24,6 +24,10 @@ ENTER_IP_KEYPAD_BUTTON_RELEASED = pygame.event.custom_type()
 ENTER_IP_DEL_BUTTON_PRESSED = pygame.event.custom_type()
 ENTER_IP_DEL_BUTTON_RELEASED = pygame.event.custom_type()
 
+# Console search (feeds whose device answers a broadcast)
+FIND_CONSOLE_MANUAL_PRESSED = pygame.event.custom_type()
+FIND_CONSOLE_MANUAL_RELEASED = pygame.event.custom_type()
+
 INSTALL_PRESSED = pygame.event.custom_type()
 INSTALL_RELEASED = pygame.event.custom_type()
 
