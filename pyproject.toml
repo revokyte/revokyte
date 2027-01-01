@@ -66,4 +66,5 @@ dev = [
 # The skin-editor tests import `tools.skin_editor`, which only resolves when
 # the repo root is on sys.path. `python -m pytest` prepends the CWD and hides
 # this; bare `pytest` / `uv run pytest` (CI) does not. Make it explicit.
-pythonpath = ["."]
+# `tests` holds helpers shared by test modules (fake_console.py).
+pythonpath = [".", "tests"]

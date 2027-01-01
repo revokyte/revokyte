@@ -5,7 +5,9 @@ import time
 
 import pygame
 
+from .addons.console_search import ConsoleWatch
 from .addons.feeds import feed_needs_reinstall
+from .addons.installer import start_feed
 from .config import Config, ConfigManager
 from .core.plugin_system.plugin_manager import PluginManager
 from .core.system import unhealthy
@@ -114,6 +116,12 @@ def run(conf: Config) -> None:
         # States reach the plugin manager through the state manager (e.g.
         # a settings change that rebuilds the plugin layout).
         state_manager.plugin_manager = plugin_manager
+        # Likewise the pipeline: the console search borrows the feed's port.
+        state_manager.signal_pipeline = signal_pipeline
+        console_watch = ConsoleWatch(signal_pipeline, state_manager)
+        # A search stops the feed program for a moment. If the app went down
+        # right then, nobody has started it again yet.
+        start_feed()
 
         # Automotive-style window layering: the state manager is
         # the BASE layer. Overlay windows are composited above
@@ -233,6 +241,7 @@ def run(conf: Config) -> None:
             vehicle_bus.tick(dt)
             vehicle_bus.merge_signals(extensions.update_signals())
             signal_pipeline.update(vehicle_bus, dt)
+            console_watch.update(vehicle_bus.signals, dt)
             if accel_recorder is not None:
                 # A dead link ends the pull. Readers hold their last frame
                 # forever, so a stream that just stops — session over, console

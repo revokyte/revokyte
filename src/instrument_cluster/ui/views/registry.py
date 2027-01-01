@@ -34,6 +34,7 @@ def core_views() -> tuple[type, ...]:
     from .agent_setup_view import AgentSetupView
     from .dashboard_view import DashboardView
     from .enter_ip_view import EnterIPView
+    from .find_console_view import FindConsoleView
     from .install_view import InstallView
     from .listener_setup_view import ListenerSetupView
     from .setup_view import SetupView
@@ -45,6 +46,7 @@ def core_views() -> tuple[type, ...]:
         SetupView,
         SoftwareView,
         EnterIPView,
+        FindConsoleView,
         WifiSetupView,
         InstallView,
         AgentSetupView,

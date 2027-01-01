@@ -63,7 +63,7 @@ The builds are **unsigned**, so the first launch needs one extra click:
 
 Half the sim-racing tool ecosystem ships this way; the source these builds come from is right here.
 
-The app starts in demo mode. For live telemetry, tap **Setup**, choose **Gran Turismo 7**, and enter your PlayStation's IP — the app then decrypts the console's telemetry stream in-process; unlike the appliance there is no feed program to install. The window is resizable (the dash scales to fit, aspect preserved).
+The app starts in demo mode. For live telemetry, tap **Setup** and choose **Gran Turismo 7**: the app searches the network for your PlayStation (or takes its IP, if you prefer to type it) and then decrypts the console's telemetry stream in-process; unlike the appliance there is no feed program to install. The window is resizable (the dash scales to fit, aspect preserved).
 
 ## Quick start
 
@@ -77,7 +77,7 @@ uv sync
 python -m instrument_cluster
 ```
 
-This launches in **demo mode**, replaying a recorded session — no PlayStation required. For live telemetry, pick **Gran Turismo 7** in the settings UI and enter your console's IP (dev machines behave like the desktop app: the stream is read in-process via [granturismo](https://github.com/chrshdl/granturismo), installed by `uv sync`). On the appliance the same menu instead installs the game's feed program and listens for its NDJSON in UDP mode.
+This launches in **demo mode**, replaying a recorded session - no PlayStation required. For live telemetry, pick **Gran Turismo 7** in the settings UI with your console switched on (dev machines behave like the desktop app: the stream is read in-process via [granturismo](https://github.com/chrshdl/granturismo), installed by `uv sync`). On the appliance the same menu instead installs the game's feed program and listens for its NDJSON in UDP mode.
 
 Configuration lives at `~/.config/instrument-cluster/config.json` (override with the `IC_CONFIG_PATH` environment variable).
 
@@ -160,6 +160,7 @@ The app is game-agnostic — it only ever reads `TelemetryFrame`-shaped NDJSON o
    - `signing_pubkey_b64` — the Ed25519 public key matching your release-signing key
    - `ip_prompt_title` — title of the IP-entry screen
    - `env_builder` — builds the env-file body your proxy reads (variable names must match what your proxy expects)
+   - `finder` (optional) - how to search the network for the console, so its address need not be typed (`Discovery` in `telemetry/gt7_discovery.py` is the GT7 one)
    - `install_name` (optional) — install subdirectory under `/opt/telemetry`, defaults to `id`
 
 The settings dropdown, IP-entry flow, and installer all work off the descriptor — no per-game code beyond the two steps above.

@@ -29,6 +29,7 @@ EXPECTED_VIEWS = {
     "SetupView",
     "SoftwareView",
     "EnterIPView",
+    "FindConsoleView",
     "WifiSetupView",
     "InstallView",
     "AgentSetupView",

@@ -19,6 +19,7 @@ _flatten_extract = flatten_extract
 __all__ = ["FeedRateLimited", "FeedUnreachable", "FeedVersionMissing",
            "InstallResult", "install_from_url", "installed_feed_ip",
            "resolve_pinned_agent_url", "resolve_pinned_tarball_url",
+           "set_installed_feed_ip", "start_feed", "stop_feed",
            "verify_signature"]
 
 
@@ -54,6 +55,11 @@ class FeedRateLimited(FeedUnreachable):
 ENV_FILE = Path("/data/etc/instrument-cluster-proxy")
 WRAPPER_NAME = "proxy-wrapper.py"
 SYSTEMCTL: str | None = shutil.which("systemctl")
+
+PROXY_SERVICE = "instrument-cluster-proxy.service"
+# Starts the service as soon as a feed is installed - and, as long as it is
+# active, again the moment the service is stopped. So the two go together.
+PROXY_PATH = "instrument-cluster-proxy.path"
 
 ASSET_SUFFIX = ".tar.gz"
 
@@ -161,6 +167,37 @@ def installed_feed_ip() -> str:
         if key.strip().endswith("_IP"):
             return value.strip()
     return ""
+
+
+def set_installed_feed_ip(descriptor: FeedDescriptor, ip: str) -> None:
+    """Point the installed feed at another console, from its next start on."""
+    fresh = ENV_FILE.with_suffix(".new")
+    fresh.write_text(descriptor.env_content(ip), encoding="utf-8")
+    fresh.chmod(0o644)
+    os.replace(fresh, ENV_FILE)
+
+
+def stop_feed() -> bool:
+    """Stop the installed feed program, which frees the ports it holds.
+
+    True when one was running: the caller then owes it a :func:`start_feed`.
+    Always False off the appliance.
+    """
+    if not SYSTEMCTL:
+        return False
+    running = subprocess.run(
+        [SYSTEMCTL, "is-active", "--quiet", PROXY_SERVICE], check=False
+    )
+    if running.returncode != 0:
+        return False
+    subprocess.run([SYSTEMCTL, "stop", PROXY_PATH, PROXY_SERVICE], check=False)
+    return True
+
+
+def start_feed() -> None:
+    """Run the installed feed program; without one installed, nothing starts."""
+    if SYSTEMCTL:
+        subprocess.run([SYSTEMCTL, "start", PROXY_SERVICE, PROXY_PATH], check=False)
 
 
 @dataclass
@@ -287,7 +324,7 @@ def install_from_url(
     if SYSTEMCTL:
         print("Restarting service...")
         subprocess.run(
-            [SYSTEMCTL, "restart", "instrument-cluster-proxy.service"], check=False
+            [SYSTEMCTL, "restart", PROXY_SERVICE], check=False
         )
 
     return InstallResult(True, "Installation completed successfully.")

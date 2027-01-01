@@ -219,3 +219,55 @@ def test_installed_feed_ip_reads_whatever_key_the_feed_uses(
 def test_installed_feed_ip_is_empty_without_an_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(installer, "ENV_FILE", tmp_path / "missing")
     assert installer.installed_feed_ip() == ""
+
+
+# --------------------------------------------------------------------------
+# a console that got a new address
+# --------------------------------------------------------------------------
+def test_the_installed_feed_can_be_pointed_at_another_address(tmp_path, monkeypatch):
+    env = tmp_path / "instrument-cluster-proxy"
+    monkeypatch.setattr(installer, "ENV_FILE", env)
+    descriptor = feed_by_id("granturismo")
+    env.write_text(descriptor.env_content("192.168.1.10"))
+
+    installer.set_installed_feed_ip(descriptor, "192.168.1.99")
+
+    assert installer.installed_feed_ip() == "192.168.1.99"
+    assert env.read_text() == descriptor.env_content("192.168.1.99")
+    assert [p.name for p in tmp_path.iterdir()] == [env.name], "no leftovers"
+
+
+@pytest.fixture
+def systemctl(monkeypatch):
+    calls = []
+    state = {"active": True}
+
+    def run(cmd, check):
+        calls.append(cmd[1:])
+        return type("Done", (), {"returncode": 0 if state["active"] else 3})
+
+    monkeypatch.setattr(installer, "SYSTEMCTL", "systemctl")
+    monkeypatch.setattr(installer.subprocess, "run", run)
+    return calls, state
+
+
+def test_stopping_the_feed_stops_its_watcher_too(systemctl):
+    """The path unit restarts a stopped service at once, and the port with it."""
+    calls, _ = systemctl
+    assert installer.stop_feed() is True
+    assert calls[-1] == ["stop", installer.PROXY_PATH, installer.PROXY_SERVICE]
+    installer.start_feed()
+    assert calls[-1] == ["start", installer.PROXY_SERVICE, installer.PROXY_PATH]
+
+
+def test_a_feed_that_does_not_run_is_not_stopped(systemctl):
+    calls, state = systemctl
+    state["active"] = False
+    assert installer.stop_feed() is False
+    assert [c[0] for c in calls] == ["is-active"]
+
+
+def test_without_systemd_there_is_no_feed_to_stop(monkeypatch):
+    monkeypatch.setattr(installer, "SYSTEMCTL", None)
+    assert installer.stop_feed() is False
+    installer.start_feed()

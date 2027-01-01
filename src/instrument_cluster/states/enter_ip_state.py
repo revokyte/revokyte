@@ -21,6 +21,32 @@ if TYPE_CHECKING:
     from ..states.state_manager import StateManager
 
 
+def connect_feed(
+    state_manager: StateManager, descriptor: FeedDescriptor | None, ip: str
+) -> None:
+    """Use ``descriptor``'s feed with the device at ``ip``, typed or found."""
+    if (
+        descriptor is not None
+        and descriptor.direct_reader is not None
+        and not is_raspberry_pi()
+    ):
+        # Desktop: there is no proxy to install - the feed is read
+        # in-process. Config the mode and hand back to the dashboard,
+        # whose on_resume applies it (same hand-off as
+        # InstallState._finalize_success on the appliance).
+        ConfigManager.set_telemetry_mode(TelemetryMode.DIRECT, persist=False)
+        ConfigManager.set_telemetry_feed(descriptor.id, persist=False)
+        ConfigManager.set_direct_host(ip, persist=False)
+        ConfigManager.last_connected(ip)
+        state_manager.pop_state()
+        return
+
+    state_manager.change_state(
+        InstallState(state_manager, descriptor=descriptor, ip=ip)
+    )
+    ConfigManager.last_connected(ip)
+
+
 class EnterIPState(State):
     view_class = EnterIPView
 
@@ -76,26 +102,7 @@ class EnterIPState(State):
             # Optional: Tell view to show error state?
             return True
 
-        if (
-            self.descriptor is not None
-            and self.descriptor.direct_reader is not None
-            and not is_raspberry_pi()
-        ):
-            # Desktop: there is no proxy to install — the feed is read
-            # in-process. Config the mode and hand back to the dashboard,
-            # whose on_resume applies it (same hand-off as
-            # InstallState._finalize_success on the appliance).
-            ConfigManager.set_telemetry_mode(TelemetryMode.DIRECT, persist=False)
-            ConfigManager.set_telemetry_feed(self.descriptor.id, persist=False)
-            ConfigManager.set_direct_host(ip, persist=False)
-            ConfigManager.last_connected(ip)
-            self.state_manager.pop_state()
-            return True
-
-        self.state_manager.change_state(
-            InstallState(self.state_manager, descriptor=self.descriptor, ip=ip)
-        )
-        ConfigManager.last_connected(ip)
+        connect_feed(self.state_manager, self.descriptor, ip)
         return True
 
     def on_keypad_released(self, event):

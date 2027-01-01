@@ -23,6 +23,7 @@ class SignalPipeline:
         cfg = cfg or ConfigManager.get_config()
         self.logger = Logger(__class__.__name__).get()
         self._last_mode = TelemetryMode(cfg.telemetry_mode)
+        self._feed_paused = False  # see pause_feed()
 
         self.track = TrackSignal()
         # DIRECT is live telemetry like UDP, just read in-process — it gets
@@ -97,6 +98,17 @@ class SignalPipeline:
         self.track.stop()
         self.telemetry.stop()
 
+    def pause_feed(self) -> None:
+        """Stop the in-process reader so its network port is free.
+
+        For the console search, from its worker thread: the next
+        :meth:`sync_mode` starts a fresh reader. In the other modes the port
+        belongs to the feed program, not to us.
+        """
+        if self._last_mode == TelemetryMode.DIRECT:
+            self._feed_paused = True
+            self.telemetry.stop()
+
     def sync_mode(self) -> None:
         """Apply a telemetry-mode change from config (call on dashboard resume)."""
         cfg = ConfigManager.get_config()
@@ -111,6 +123,9 @@ class SignalPipeline:
                 self._last_direct_host = cfg.direct_host
                 self.telemetry.refresh_direct()
                 self._begin_session(desired)
+            elif self._feed_paused:
+                self.telemetry.refresh_direct()
+            self._feed_paused = False
             # Same mode, but the UDP bind host changed — the agent pairing
             # flow flips 127.0.0.1 → 0.0.0.0 so a game-PC sender can reach
             # the cluster. Without this rebind the reader kept its
@@ -132,6 +147,7 @@ class SignalPipeline:
                 self._last_udp_host = cfg.udp_host
                 self.telemetry.set_udp_host(cfg.udp_host)
             self.telemetry.switch_mode(desired)
+            self._feed_paused = False
             self._begin_session(desired)
             self._last_mode = desired
             self._last_direct_host = cfg.direct_host
