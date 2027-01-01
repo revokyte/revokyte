@@ -20,7 +20,9 @@ SHIFT_PRE = 0.2  # seconds before change to show in_gear = False
 # to route through the local car table, which is the honest path for a local
 # reader (a wire `engine` object is a sender's job).
 _DEMO_CAR_ID = 3588  # 296 GT3 '23, in cars.json — the car the Ferrari skin dresses
-_DEMO_GEAR_RATIOS = [3.4, 2.19, 1.63, 1.29, 1.03, 0.84]
+# Its standard gearbox, recorded in the game. Revokyte Studio shows the shift
+# points of the same gearbox (recorded_cars.js there), so both agree.
+_DEMO_GEAR_RATIOS = [2.458, 1.883, 1.541, 1.297, 1.13, 1.0]
 
 
 class DemoReader:

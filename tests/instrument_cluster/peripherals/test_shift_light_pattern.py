@@ -124,6 +124,19 @@ def test_a_gear_can_have_rpm_of_its_own():
         assert lights.controller.target_rpm == blinks_at
 
 
+@pytest.mark.parametrize(
+    ("blink", "changes"),
+    [({}, 20), ({"blink": "slow"}, 15), ({"blink": "fast"}, 30), ({"blink": "off"}, 0)],
+)
+def test_blinking_at_the_shift_point(blink, changes):
+    """In three seconds, in steps of 4 ms."""
+    lights = ShiftLights()
+    lights.pattern = ShiftLightPattern.from_spec({**_spec("outside_in"), **blink})
+    rows = [_run(lights, 8790.0) for _ in range(752)][2:]
+    assert all(row in ([BLUE] * 8, [OFF] * 8) for row in rows)
+    assert sum(a != b for a, b in zip(rows, rows[1:])) == pytest.approx(changes, abs=1)
+
+
 class _Provider:
     def __init__(self, spec):
         self._spec = spec

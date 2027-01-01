@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from ..config import ConfigManager
 from ..core.vehicle.car_profiler import CarClassLibrary, CarLibrary
-from ..core.vehicle.ecu import ShiftLightController, power_droop_for
+from ..core.vehicle.ecu import BLINK_PERIOD_S, ShiftLightController, power_droop_for
 from ..core.vehicle.vehicle_bus import VehicleBus
 from ..logger import Logger
 
@@ -107,7 +107,7 @@ class ShiftLights:
         target_state = [Color.BLACK.rgb()] * self.ledbar.NUM_PIXELS
 
         if is_alert:
-            if any(lights):
+            if any(lights) or self.pattern.blink_period is None:
                 target_state[:n] = [self.pattern.shift_color] * n
         else:
             target_state[:n] = self.pattern.pixels(sum(lights), n)
@@ -173,6 +173,7 @@ class ShiftLights:
             **car_data,
             steps=len(self.pattern.colors),
             own_rpm=self.pattern.rpm,
+            blink_period=self.pattern.blink_period or BLINK_PERIOD_S,
             own_rpm_by_gear=self.pattern.rpm_by_gear,
         )
         self._profile_key = profile_key

@@ -9,10 +9,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..core.vehicle.ecu import BLINK_PERIOD_S
 from ..ui.colors import RGB, Color
 
 LEFT_TO_RIGHT = "left_to_right"
 OUTSIDE_IN = "outside_in"
+
+# Seconds on and off, as in BLINK_PERIOD_S. None: on without blinking. Flashes
+# above 3 Hz can trigger seizures in some people; "slow" stays below it.
+BLINK_PERIODS = {"off": None, "slow": 0.2, "normal": BLINK_PERIOD_S, "fast": 0.1}
 
 
 def _rgb(color: str) -> RGB:
@@ -26,16 +31,17 @@ class ShiftLightPattern:
     # One per step, in the order they come on. From left to right a step lights
     # a single LED, from the outside in a pair of them.
     colors: tuple[RGB, ...]
-    # All LEDs blink in it at the shift point.
+    # All LEDs show it at the shift point, blinking or not.
     shift_color: RGB
-    # The rpm of each step, then the one at which all blink. None: computed.
+    # The rpm of each step, then the shift point. None: computed.
     rpm: tuple[float, ...] | None = None
     # The same for the gears that differ from it.
     rpm_by_gear: dict[int, tuple[float, ...]] | None = None
+    blink_period: float | None = BLINK_PERIOD_S
 
     @classmethod
     def from_spec(cls, spec: dict) -> ShiftLightPattern:
-        """From ``{pattern, colors, shift_color, rpm?, rpm_by_gear?}``."""
+        """From ``{pattern, colors, shift_color, blink?, rpm?, rpm_by_gear?}``."""
         rpm = spec.get("rpm")
         return cls(
             order=spec["pattern"],
@@ -47,6 +53,7 @@ class ShiftLightPattern:
                 for gear, own in spec.get("rpm_by_gear", {}).items()
             }
             or None,
+            blink_period=BLINK_PERIODS[spec.get("blink", "normal")],
         )
 
     def _step_of(self, pixel: int, count: int) -> int:
