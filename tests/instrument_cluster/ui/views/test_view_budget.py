@@ -18,6 +18,7 @@ is the check that catches a screen arriving with constructor arguments.
 
 import pytest
 
+from instrument_cluster import features
 from instrument_cluster.ui.views.base import View
 from instrument_cluster.ui.views.registry import core_views
 
@@ -33,9 +34,8 @@ EXPECTED_VIEWS = {
     "WifiSetupView",
     "InstallView",
     "AgentSetupView",
-    "ListenerSetupView",
     "AccelTestView",
-}
+} | ({"ListenerSetupView"} if features.CT_FORZA else set())
 
 
 def test_the_shipped_view_set_is_the_declared_one():

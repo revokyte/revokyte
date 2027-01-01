@@ -7,6 +7,7 @@ and about failing open (one unbuildable view must not take the app down).
 
 import pytest
 
+from instrument_cluster import features
 from instrument_cluster.ui.views.base import View
 from instrument_cluster.ui.views.registry import ViewRegistry, core_views
 from instrument_cluster.ui.views.setup_view import SetupView
@@ -117,11 +118,11 @@ def test_clear_drops_everything(registry):
 
 
 def test_every_core_view_builds_and_resets():
-    # The budget this refactor spends: ten views held for the process.
+    # The budget this refactor spends: the views held for the process.
     # A new screen shows up here as a reviewable change, not a surprise.
     registry = ViewRegistry()
     classes = core_views()
-    assert len(classes) == 10
+    assert len(classes) == 9 + features.CT_FORZA
     assert SetupView in classes
 
     registry.preload(classes)

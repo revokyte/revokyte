@@ -1,5 +1,7 @@
 import pygame
 
+from .. import features
+
 BUTTON_SETUP_PRESSED = pygame.event.custom_type()
 BUTTON_SETUP_RELEASED = pygame.event.custom_type()
 BUTTON_SETUP_LONGPRESSED = pygame.event.custom_type()
@@ -36,8 +38,9 @@ AGENT_BASIC_PRESSED = pygame.event.custom_type()
 AGENT_BASIC_RELEASED = pygame.event.custom_type()
 
 # Listener-feed setup (feeds that push telemetry to an address we show)
-LISTENER_CONTINUE_PRESSED = pygame.event.custom_type()
-LISTENER_CONTINUE_RELEASED = pygame.event.custom_type()
+if features.CT_FORZA:
+    LISTENER_CONTINUE_PRESSED = pygame.event.custom_type()
+    LISTENER_CONTINUE_RELEASED = pygame.event.custom_type()
 
 CHECK_UPDATES_PRESSED = pygame.event.custom_type()
 CHECK_UPDATES_RELEASED = pygame.event.custom_type()
@@ -47,14 +50,16 @@ DIFF_REFERENCE_MODE_RELEASED = pygame.event.custom_type()
 DIFF_REFERENCE_MODE_SELECTED = pygame.event.custom_type()
 
 # Dashboard bezel status lights (TC/ASM) on/off
-STATUS_LIGHTS_PRESSED = pygame.event.custom_type()
-STATUS_LIGHTS_RELEASED = pygame.event.custom_type()
-STATUS_LIGHTS_TOGGLED = pygame.event.custom_type()  # event_data: checked (bool)
+if features.CT_STATUS_LIGHTS:
+    STATUS_LIGHTS_PRESSED = pygame.event.custom_type()
+    STATUS_LIGHTS_RELEASED = pygame.event.custom_type()
+    STATUS_LIGHTS_TOGGLED = pygame.event.custom_type()  # event_data: checked (bool)
 
 # Physical shift-light LED bar (Blinkt!)
-SHIFT_LIGHTS_PRESSED = pygame.event.custom_type()
-SHIFT_LIGHTS_RELEASED = pygame.event.custom_type()
-SHIFT_LIGHTS_TOGGLED = pygame.event.custom_type()  # event_data: checked (bool)
+if features.CT_SHIFT_LIGHTS:
+    SHIFT_LIGHTS_PRESSED = pygame.event.custom_type()
+    SHIFT_LIGHTS_RELEASED = pygame.event.custom_type()
+    SHIFT_LIGHTS_TOGGLED = pygame.event.custom_type()  # event_data: checked (bool)
 
 # Wi-Fi setup
 WIFI_SETUP_PRESSED = pygame.event.custom_type()

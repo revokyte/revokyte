@@ -9,6 +9,7 @@ import pytest
 from pygame.sprite import LayeredDirty
 
 import instrument_cluster.plugins as packaged_plugins
+from instrument_cluster import features
 from instrument_cluster.core.plugin_system import plugin_manager as pm_mod
 from instrument_cluster.core.plugin_system.plugin_layout import LayoutContext
 from instrument_cluster.core.plugin_system.plugin_manager import PluginManager
@@ -185,7 +186,7 @@ class TestFeatureGate:
 
         ids = plugin_ids(m)
         assert "fuel-strategy" in ids
-        assert "shift-lights" in ids
+        assert ("shift-lights" in ids) is features.CT_SHIFT_LIGHTS
         assert "current-lap" not in ids
 
         # The fuel pair fills exactly the slot the current-lap widget used
@@ -302,6 +303,7 @@ class TestUpdateLoop:
         m.update(0.016)
         assert plugin.updates == 1
 
+    @pytest.mark.needs("CT_SHIFT_LIGHTS")
     def test_shift_lights_run_while_a_menu_covers_the_dashboard(
         self, tmp_path, granted_features
     ):
@@ -481,9 +483,11 @@ class TestExclusiveProvider:
 
         # Screen gauges are replaced by the provider; the (free)
         # shift-lights hardware plugin keeps running alongside.
-        assert plugin_ids(m) == {"exclusive-dash", "shift-lights"}
+        alongside = {"shift-lights"} if features.CT_SHIFT_LIGHTS else set()
+        assert plugin_ids(m) == {"exclusive-dash"} | alongside
         assert m.active_provider() is by_id(m, "exclusive-dash")
 
+    @pytest.mark.needs("CT_SHIFT_LIGHTS")
     def test_hardware_plugins_learn_about_the_provider(
         self, tmp_path, granted_features, monkeypatch
     ):

@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from json import JSONDecodeError
 from pathlib import Path
 
+from . import features
 from .core.vehicle.accel_timer import DEFAULT_DISTANCE_M, DISTANCES_M
 from .logger import Logger
 from .telemetry.mode import DiffReferenceMode, TelemetryMode
@@ -56,11 +57,13 @@ class Config:
     brightness: int = field(default=50)
     # Show the bezel status LEDs (TC/ASM) on the dashboard; off also
     # returns the widget columns to the strip-less layout.
-    status_lights: bool = field(default=False)
-    # Physical Blinkt! shift-light bar; ON is the shipped default — the
-    # bar is a headline feature, the toggle exists for photosensitive
-    # users (TF-03 O1 measure) and dark-room driving.
-    shift_lights: bool = field(default=True)
+    if features.CT_STATUS_LIGHTS:
+        status_lights: bool = field(default=False)
+    if features.CT_SHIFT_LIGHTS:
+        # Physical Blinkt! shift-light bar; ON is the shipped default - the
+        # bar is a headline feature, the toggle exists for photosensitive
+        # users (TF-03 O1 measure) and dark-room driving.
+        shift_lights: bool = field(default=True)
     # Active dashboard page selection, owned by the exclusive dashboard
     # provider plugin (0 = the built-in default). An invalid or
     # no-longer-available value silently falls back to the default.
@@ -117,8 +120,10 @@ class Config:
     def _validate_and_clamp(self) -> None:
         self.brightness = max(0, min(100, self.brightness))
         self.udp_port = max(1, min(65535, self.udp_port))
-        self.status_lights = bool(self.status_lights)
-        self.shift_lights = bool(self.shift_lights)
+        if features.CT_STATUS_LIGHTS:
+            self.status_lights = bool(self.status_lights)
+        if features.CT_SHIFT_LIGHTS:
+            self.shift_lights = bool(self.shift_lights)
         self.accel_logging = bool(self.accel_logging)
 
         if self.accel_test_distance not in DISTANCES_M:
@@ -251,19 +256,23 @@ class ConfigManager:
         if persist:
             cls.persist()
 
-    @classmethod
-    def set_status_lights(cls, enabled: bool, persist: bool = True) -> None:
-        cfg = cls.get_config()
-        cfg.status_lights = bool(enabled)
-        if persist:
-            cls.persist()
+    if features.CT_STATUS_LIGHTS:
 
-    @classmethod
-    def set_shift_lights(cls, enabled: bool, persist: bool = True) -> None:
-        cfg = cls.get_config()
-        cfg.shift_lights = bool(enabled)
-        if persist:
-            cls.persist()
+        @classmethod
+        def set_status_lights(cls, enabled: bool, persist: bool = True) -> None:
+            cfg = cls.get_config()
+            cfg.status_lights = bool(enabled)
+            if persist:
+                cls.persist()
+
+    if features.CT_SHIFT_LIGHTS:
+
+        @classmethod
+        def set_shift_lights(cls, enabled: bool, persist: bool = True) -> None:
+            cfg = cls.get_config()
+            cfg.shift_lights = bool(enabled)
+            if persist:
+                cls.persist()
 
     @classmethod
     def set_dashboard_slot(cls, slot: int, persist: bool = True) -> None:

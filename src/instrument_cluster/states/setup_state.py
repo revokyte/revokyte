@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .. import features
 from ..config import ConfigManager
 from ..extensions import runtime as extensions
 from ..logger import Logger
@@ -13,13 +14,16 @@ from ..ui.events import (
     BUTTON_BACK_RELEASED,
     DIFF_REFERENCE_MODE_SELECTED,
     SOFTWARE_RELEASED,
-    SHIFT_LIGHTS_TOGGLED,
-    STATUS_LIGHTS_TOGGLED,
     TELEMETRY_MODE_SELECTED,
     WIFI_SETUP_RELEASED,
 )
 from ..ui.views.setup_view import SetupView
 from .state import State
+
+if features.CT_SHIFT_LIGHTS:
+    from ..ui.events import SHIFT_LIGHTS_TOGGLED
+if features.CT_STATUS_LIGHTS:
+    from ..ui.events import STATUS_LIGHTS_TOGGLED
 
 
 class SetupState(State):
@@ -87,13 +91,13 @@ class SetupState(State):
             ConfigManager.set_diff_reference_mode(event.mode, persist=False)
             return True
 
-        if event.type == STATUS_LIGHTS_TOGGLED:
+        if features.CT_STATUS_LIGHTS and event.type == STATUS_LIGHTS_TOGGLED:
             # Applied in-memory now — DashboardState rebuilds its layout on
             # resume — with the disk write deferred to on_back_released.
             ConfigManager.set_status_lights(event.checked, persist=False)
             return True
 
-        if event.type == SHIFT_LIGHTS_TOGGLED:
+        if features.CT_SHIFT_LIGHTS and event.type == SHIFT_LIGHTS_TOGGLED:
             # The LED-bar peripheral reads the flag every update, so the
             # bar reacts on the next dashboard frame; disk write deferred.
             ConfigManager.set_shift_lights(event.checked, persist=False)
@@ -162,18 +166,19 @@ class SetupState(State):
                 )
                 return True
 
-            # A feed that pushes telemetry to an address we choose, rather
-            # than one this device connects out to, needs no IP typed here
-            # at all — show it the address instead (see ListenerSetupState).
-            if descriptor is not None and descriptor.listener_port is not None:
-                from .listener_setup_state import ListenerSetupState
+            if features.CT_FORZA:
+                # A feed that pushes telemetry to an address we choose, rather
+                # than one this device connects out to, needs no IP typed here
+                # at all - show it the address instead (see ListenerSetupState).
+                if descriptor is not None and descriptor.listener_port is not None:
+                    from .listener_setup_state import ListenerSetupState
 
-                self.state_manager.change_state(
-                    ListenerSetupState(
-                        state_manager=self.state_manager, descriptor=descriptor
+                    self.state_manager.change_state(
+                        ListenerSetupState(
+                            state_manager=self.state_manager, descriptor=descriptor
+                        )
                     )
-                )
-                return True
+                    return True
 
             # A device that answers a broadcast is searched for; its address
             # is only typed when the search comes back empty.

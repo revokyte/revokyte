@@ -108,14 +108,15 @@ def test_setup_dropdowns_track_config_changed_while_setup_was_closed():
     assert view.DIFF_REFERENCE_OPTIONS[selected] is DiffReferenceMode.PREVIOUS
 
 
+@pytest.mark.needs("CT_SHIFT_LIGHTS")
 def test_setup_toggles_track_config(monkeypatch):
     view = SetupView()
-    before = ConfigManager.get_config().status_lights
+    before = ConfigManager.get_config().shift_lights
 
-    ConfigManager.set_status_lights(not before)
+    ConfigManager.set_shift_lights(not before)
     view.reset()
 
-    assert view.status_lights_toggle.checked is (not before)
+    assert view.shift_lights_toggle.checked is (not before)
 
 
 def test_the_telemetry_row_relabels_when_the_feed_goes_stale(monkeypatch):

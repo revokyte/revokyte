@@ -4,8 +4,31 @@ import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
+from instrument_cluster import features
+
+# Compile time flags act on import, so they are set before anything else is
+# loaded. CI runs the tests three times: with the flags as configured, and with
+# TEST_FEATURES=on and TEST_FEATURES=off for all of them.
+if _test_features := os.environ.get("TEST_FEATURES"):
+    _all = {"on": True, "off": False}[_test_features]
+    for _name in [n for n in vars(features) if n.startswith(("CT_", "RT_"))]:
+        setattr(features, _name, _all)
+
 import pygame
 import pytest
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "needs(flag): skip unless this feature flag is on"
+    )
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        for marker in item.iter_markers("needs"):
+            if not getattr(features, marker.args[0]):
+                item.add_marker(pytest.mark.skip(reason=f"{marker.args[0]} is off"))
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -28,6 +28,7 @@ import platform
 import threading
 from pathlib import Path
 
+from ... import features
 from ...logger import Logger
 from .plugin_bus_view import PluginBusView
 from .plugin_layout import LayoutContext
@@ -205,6 +206,8 @@ class PluginManager:
 
         for filename in sorted(os.listdir(self.plugin_dir)):
             if not filename.endswith((".py", ".pyc")) or filename.startswith("__"):
+                continue
+            if features.is_left_out(f"plugins/{Path(filename).stem}.py"):
                 continue
             module_name = f"instrument_cluster.plugins.{Path(filename).stem}"
             try:

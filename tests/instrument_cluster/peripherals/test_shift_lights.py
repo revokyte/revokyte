@@ -1,5 +1,7 @@
 """ShiftLights spec precedence: wire engine → cars.json → default profile."""
 
+import pytest
+
 from instrument_cluster.core.vehicle.vehicle_bus import VehicleBus
 from instrument_cluster.peripherals.shift_lights import ShiftLights
 from instrument_cluster.telemetry.models import (
@@ -8,6 +10,8 @@ from instrument_cluster.telemetry.models import (
     Flags,
     TelemetryFrame,
 )
+
+pytestmark = pytest.mark.needs("CT_SHIFT_LIGHTS")
 
 
 def _bus(frame: TelemetryFrame) -> VehicleBus:

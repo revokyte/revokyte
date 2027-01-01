@@ -132,6 +132,7 @@ def test_missing_second_chip_raises_and_releases(fake_smbus):
     assert bar.NUM_PIXELS == 10
 
 
+@pytest.mark.needs("CT_SHIFT_LIGHTS")
 def test_shift_lights_stay_on_the_top_row():
     """With a 16 pixel bar the shift pattern must not reach the side lights."""
     from instrument_cluster.peripherals.ledbar import FakeLEDBar

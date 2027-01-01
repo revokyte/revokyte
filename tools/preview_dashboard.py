@@ -64,12 +64,17 @@ def main() -> None:
     parser.add_argument(
         "--status-lights",
         action="store_true",
-        help="enable the bezel LED strips",
+        help="enable the bezel LED strips (needs CT_STATUS_LIGHTS)",
     )
     parser.add_argument(
         "--quit-after", type=float, default=None, help="exit after N seconds"
     )
     args = parser.parse_args()
+
+    from instrument_cluster import features
+
+    if args.status_lights and not features.CT_STATUS_LIGHTS:
+        parser.error("the status lights are off in instrument_cluster/features.py")
 
     if args.shot:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")

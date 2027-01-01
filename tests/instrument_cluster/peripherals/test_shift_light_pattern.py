@@ -11,6 +11,8 @@ from instrument_cluster.peripherals.shift_lights import ShiftLights
 from instrument_cluster.plugins.shift_lights import ShiftLightsPlugin
 from instrument_cluster.telemetry.models import Bounds, Flags, TelemetryFrame
 
+pytestmark = pytest.mark.needs("CT_SHIFT_LIGHTS")
+
 OFF = (0, 0, 0)
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
 

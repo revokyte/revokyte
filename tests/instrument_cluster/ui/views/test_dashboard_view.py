@@ -12,7 +12,6 @@ import pytest
 from instrument_cluster.config import ConfigManager
 from instrument_cluster.ui.skins import active_skin
 from instrument_cluster.ui.views.dashboard_view import DashboardView
-from instrument_cluster.ui.widgets.status_lights_widget import StatusLightsWidget
 from instrument_cluster.ui.widgets.slot_dots_widget import SlotDotsWidget
 
 
@@ -30,6 +29,8 @@ def _write_config(path, status_lights: bool) -> None:
 
 
 def _status_lights_widgets(view):
+    from instrument_cluster.ui.widgets.status_lights_widget import StatusLightsWidget
+
     return [s for s in view.widget_layer.sprites() if isinstance(s, StatusLightsWidget)]
 
 
@@ -45,6 +46,7 @@ def test_view_owns_only_chrome(config_path):
     assert view.plugin_layer.sprites() == []
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_status_lights_on_reserves_the_bezel_strips(config_path):
     _write_config(config_path, status_lights=True)
     view = DashboardView()
@@ -59,6 +61,7 @@ def test_status_lights_on_reserves_the_bezel_strips(config_path):
     assert view._SHIFT_R == skin.shift_r_on
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_status_lights_off_removes_strips_and_resets_shifts(config_path):
     _write_config(config_path, status_lights=False)
     view = DashboardView()
@@ -72,6 +75,7 @@ def test_status_lights_off_removes_strips_and_resets_shifts(config_path):
     assert view._COLUMN_LEFT == 186 - 352 // 2
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_reflow_preserves_plugin_sprites(config_path):
     _write_config(config_path, status_lights=False)
     view = DashboardView()

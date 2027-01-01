@@ -9,8 +9,6 @@ from instrument_cluster.telemetry.mode import DiffReferenceMode, TelemetryMode
 from instrument_cluster.ui.events import (
     BUTTON_BACK_RELEASED,
     DIFF_REFERENCE_MODE_SELECTED,
-    SHIFT_LIGHTS_TOGGLED,
-    STATUS_LIGHTS_TOGGLED,
 )
 
 
@@ -70,10 +68,14 @@ def _back_event() -> pygame.event.Event:
 
 
 def _status_lights_event(checked: bool) -> pygame.event.Event:
+    from instrument_cluster.ui.events import STATUS_LIGHTS_TOGGLED
+
     return pygame.event.Event(STATUS_LIGHTS_TOGGLED, {"checked": checked})
 
 
 def _shift_lights_event(checked: bool) -> pygame.event.Event:
+    from instrument_cluster.ui.events import SHIFT_LIGHTS_TOGGLED
+
     return pygame.event.Event(SHIFT_LIGHTS_TOGGLED, {"checked": checked})
 
 
@@ -116,6 +118,7 @@ def test_leaving_the_view_persists_exactly_once_when_changed(config_path, write_
     assert state.state_manager.popped
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_toggling_status_lights_applies_live_and_persists_on_exit(
     config_path, write_calls
 ):
@@ -132,6 +135,7 @@ def test_toggling_status_lights_applies_live_and_persists_on_exit(
     assert len(write_calls) == 1
 
 
+@pytest.mark.needs("CT_SHIFT_LIGHTS")
 def test_toggling_shift_lights_applies_live_and_persists_on_exit(
     config_path, write_calls
 ):
@@ -151,6 +155,7 @@ def test_toggling_shift_lights_applies_live_and_persists_on_exit(
     assert len(write_calls) == 1
 
 
+@pytest.mark.needs("CT_SHIFT_LIGHTS")
 def test_toggling_shift_lights_back_and_forth_does_not_write(config_path, write_calls):
     state = _make_state()
     state.handle_event(_shift_lights_event(False))
@@ -161,6 +166,7 @@ def test_toggling_shift_lights_back_and_forth_does_not_write(config_path, write_
     assert write_calls == []
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_toggling_status_lights_back_and_forth_does_not_write(config_path, write_calls):
     state = _make_state()
     state.handle_event(_status_lights_event(True))

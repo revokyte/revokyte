@@ -1,5 +1,6 @@
 from pygame.sprite import LayeredDirty
 
+from ... import features
 from ...addons.feeds import current_choice, feed_needs_reinstall, telemetry_choices
 from ...config import ConfigManager
 from ...extensions import runtime as extensions
@@ -14,14 +15,8 @@ from ...ui.events import (
     DIFF_REFERENCE_MODE_PRESSED,
     DIFF_REFERENCE_MODE_RELEASED,
     DIFF_REFERENCE_MODE_SELECTED,
-    SHIFT_LIGHTS_PRESSED,
-    SHIFT_LIGHTS_RELEASED,
-    SHIFT_LIGHTS_TOGGLED,
     SOFTWARE_PRESSED,
     SOFTWARE_RELEASED,
-    STATUS_LIGHTS_PRESSED,
-    STATUS_LIGHTS_RELEASED,
-    STATUS_LIGHTS_TOGGLED,
     TELEMETRY_MODE_PRESSED,
     TELEMETRY_MODE_RELEASED,
     TELEMETRY_MODE_SELECTED,
@@ -46,6 +41,20 @@ from .setup_rows import (
     row_icon,
     row_label,
 )
+
+if features.CT_SHIFT_LIGHTS:
+    from ...ui.events import (
+        SHIFT_LIGHTS_PRESSED,
+        SHIFT_LIGHTS_RELEASED,
+        SHIFT_LIGHTS_TOGGLED,
+    )
+
+if features.CT_STATUS_LIGHTS:
+    from ...ui.events import (
+        STATUS_LIGHTS_PRESSED,
+        STATUS_LIGHTS_RELEASED,
+        STATUS_LIGHTS_TOGGLED,
+    )
 
 
 def _entry_text(entry) -> str:
@@ -140,22 +149,24 @@ class SetupView(ScrollableRowsView, View):
                 selected=DIFF_REFERENCE_MODE_SELECTED,
             ),
         )
-        self.status_lights_toggle = self._row_toggle(
-            checked=False,
-            events=ButtonEvents(
-                pressed=STATUS_LIGHTS_PRESSED,
-                released=STATUS_LIGHTS_RELEASED,
-                selected=STATUS_LIGHTS_TOGGLED,
-            ),
-        )
-        self.shift_lights_toggle = self._row_toggle(
-            checked=False,
-            events=ButtonEvents(
-                pressed=SHIFT_LIGHTS_PRESSED,
-                released=SHIFT_LIGHTS_RELEASED,
-                selected=SHIFT_LIGHTS_TOGGLED,
-            ),
-        )
+        if features.CT_STATUS_LIGHTS:
+            self.status_lights_toggle = self._row_toggle(
+                checked=False,
+                events=ButtonEvents(
+                    pressed=STATUS_LIGHTS_PRESSED,
+                    released=STATUS_LIGHTS_RELEASED,
+                    selected=STATUS_LIGHTS_TOGGLED,
+                ),
+            )
+        if features.CT_SHIFT_LIGHTS:
+            self.shift_lights_toggle = self._row_toggle(
+                checked=False,
+                events=ButtonEvents(
+                    pressed=SHIFT_LIGHTS_PRESSED,
+                    released=SHIFT_LIGHTS_RELEASED,
+                    selected=SHIFT_LIGHTS_TOGGLED,
+                ),
+            )
 
         # Custom dashboard slots are selected by swiping between pages on
         # the dashboard itself — there is no slot row in Setup.
@@ -186,15 +197,21 @@ class SetupView(ScrollableRowsView, View):
             row_contents.append(
                 (Icon.BRIGHTNESS.glyph(), "Brightness", self.brightness_widget)
             )
-        row_contents += [
+        row_contents.append(
             (
                 Icon.REFERENCE_LAP.glyph(),
                 "Reference Lap",
                 self.diff_reference_mode_dropdown,
-            ),
-            (Icon.STATUS_LIGHTS.glyph(), "Status Lights", self.status_lights_toggle),
-            (Icon.SHIFT_LIGHTS.glyph(), "Shift Lights", self.shift_lights_toggle),
-        ]
+            )
+        )
+        if features.CT_STATUS_LIGHTS:
+            row_contents.append(
+                (Icon.STATUS_LIGHTS.glyph(), "Status Lights", self.status_lights_toggle)
+            )
+        if features.CT_SHIFT_LIGHTS:
+            row_contents.append(
+                (Icon.SHIFT_LIGHTS.glyph(), "Shift Lights", self.shift_lights_toggle)
+            )
         if on_pi:
             row_contents.append((Icon.NETWORK.glyph(), "Network", self.wifi_button))
         # Versions, factory reset, and extension update flows live on
@@ -218,9 +235,10 @@ class SetupView(ScrollableRowsView, View):
                 released=ACCEL_TEST_RELEASED,
             ),
         )
-        row_contents.append(
-            (Icon.TESTING.glyph(), "Testing & Validation", self.testing_button)
-        )
+        if features.RT_ACCEL_TEST:
+            row_contents.append(
+                (Icon.TESTING.glyph(), "Testing & Validation", self.testing_button)
+            )
         # Held as (entry, button) pairs: button_text may be a callable that is
         # re-evaluated on every entry to Setup (an extension's licence row
         # reads its tier that way), and a pooled view would otherwise show
@@ -328,8 +346,10 @@ class SetupView(ScrollableRowsView, View):
                 self.DIFF_REFERENCE_OPTIONS.index(diff_mode)
             )
 
-        self.status_lights_toggle.set_checked(config.status_lights)
-        self.shift_lights_toggle.set_checked(config.shift_lights)
+        if features.CT_STATUS_LIGHTS:
+            self.status_lights_toggle.set_checked(config.status_lights)
+        if features.CT_SHIFT_LIGHTS:
+            self.shift_lights_toggle.set_checked(config.shift_lights)
         self.set_brightness_text(config.brightness)
 
         for entry, button in self._extension_rows:
