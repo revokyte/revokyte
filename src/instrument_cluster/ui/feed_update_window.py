@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pygame
 
+from .. import features
 from ..addons.feeds import FeedDescriptor, feed_needs_reinstall
 from ..telemetry.mode import TelemetryMode
 from .colors import Color
@@ -231,7 +232,7 @@ class FeedUpdateWindow(OverlayWindow):
 
         self.dismiss()
 
-        if self._descriptor.listener_port is not None:
+        if features.CT_FORZA and self._descriptor.listener_port is not None:
             from ..states.agent_setup_state import cluster_lan_ip
 
             self._state_manager.push_state(

@@ -29,3 +29,19 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: uv run pytest
+
+      # Features that are off in features.py must still work when they return,
+      # and the software must run without any of them.
+      - name: Run tests with all features on
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          TEST_FEATURES: "on"
+        run: uv run pytest
+
+      - name: Run tests with all features off
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          TEST_FEATURES: "off"
+        run: uv run pytest

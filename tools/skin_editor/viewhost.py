@@ -16,6 +16,7 @@ import tempfile
 import pygame
 
 import instrument_cluster
+from instrument_cluster import features
 from instrument_cluster.core.plugin_system.plugin_layout import LayoutContext
 from instrument_cluster.core.vehicle.vehicle_bus import VehicleBus
 from instrument_cluster.peripherals import display
@@ -34,7 +35,11 @@ PROFILE_FOR_SIZE = {
 
 VIEWS = [
     ("dashboard", "Dashboard"),
-    ("dashboard_lights", "Dashboard + status lights"),
+    *(
+        [("dashboard_lights", "Dashboard + status lights")]
+        if features.CT_STATUS_LIGHTS
+        else []
+    ),
     ("overlays", "Dashboard + overlays"),
     ("setup", "Setup"),
     ("setup_dropdown", "Setup (dropdown open)"),
@@ -109,7 +114,8 @@ def _render_dashboard(surface: pygame.Surface, lights: bool) -> None:
     # LED strips, but _init_ui_elements() is what moves the Setup button and
     # the slot label off the strip's column — skipping it drew a canvas the
     # running app never produces, with the button still hard against the edge.
-    view.set_status_lights(lights)
+    if features.CT_STATUS_LIGHTS:
+        view.set_status_lights(lights)
 
     # Three LayeredDirty groups share one surface: force dirty-rect mode so
     # no group's *first* draw blits its background across the whole surface

@@ -1,5 +1,6 @@
 import pytest
 
+from instrument_cluster import features
 from instrument_cluster.config import ConfigManager
 from instrument_cluster.extensions import SetupEntry, runtime as extensions
 from instrument_cluster.ui.skins import active_skin
@@ -80,17 +81,22 @@ def test_rows_place_controls_on_the_grid(view):
         row_top + 2 * pitch - dropdown_offset,
     )
     # The toggles share the stretched dropdown-header rect.
-    assert view.status_lights_toggle.rect.topleft == (
-        s.dropdown_x,
-        row_top + 3 * pitch - dropdown_offset,
-    )
-    assert view.shift_lights_toggle.rect.topleft == (
-        s.dropdown_x,
-        row_top + 4 * pitch - dropdown_offset,
-    )
+    row = 3
+    if features.CT_STATUS_LIGHTS:
+        assert view.status_lights_toggle.rect.topleft == (
+            s.dropdown_x,
+            row_top + row * pitch - dropdown_offset,
+        )
+        row += 1
+    if features.CT_SHIFT_LIGHTS:
+        assert view.shift_lights_toggle.rect.topleft == (
+            s.dropdown_x,
+            row_top + row * pitch - dropdown_offset,
+        )
+        row += 1
     assert view.wifi_button.rect.topleft == (
         s.dropdown_x,
-        row_top + 5 * pitch - dropdown_offset,
+        row_top + row * pitch - dropdown_offset,
     )
     # BrightnessWidget centers its stepper buttons within the row band, with
     # its own small internal offset from the row's natural top.
@@ -193,12 +199,14 @@ def test_open_dropdown_stays_clear_of_the_header_line(
         ConfigManager.set_path(original_path)
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_status_lights_toggle_reflects_config_default(view):
     # Fresh config defaults to status lights off.
     view.reset()
     assert view.status_lights_toggle.checked is False
 
 
+@pytest.mark.needs("CT_SHIFT_LIGHTS")
 def test_shift_lights_toggle_defaults_on(view):
     # The physical LED bar is a headline feature: shipped default ON;
     # the toggle exists for photosensitive users (TF-03 O1) and
@@ -215,17 +223,30 @@ def test_set_brightness_text_updates_percent_label(view):
     assert view.brightness_widget.percent_label.text == "80 %"
 
 
+# The rows that depend on a feature flag.
+FLAGGED_ROWS = (
+    features.CT_STATUS_LIGHTS + features.CT_SHIFT_LIGHTS + features.RT_ACCEL_TEST
+)
+
+
 def test_base_view_has_no_extension_rows(view):
     # With no extension wired, Setup ends at the Testing & Validation row
     # (appliance: Telemetry, Brightness, Reference Lap, Status Lights,
     # Shift Lights, Network, Software, Testing — versions and factory reset
     # live on the Software screen).
-    assert len(view.rows.rows) == 8
+    assert len(view.rows.rows) == 5 + FLAGGED_ROWS
+
+
+@pytest.mark.parametrize("shown", [True, False])
+def test_the_acceleration_timer_can_be_hidden(shown, monkeypatch):
+    monkeypatch.setattr(features, "RT_ACCEL_TEST", shown)
+    texts = {getattr(s, "text", None) for s in SetupView().rows_layer.sprites()}
+    assert ("Testing & Validation" in texts) is shown
 
 
 def test_extension_entries_append_rows_in_order(view, extension_entries):
     ext_view = SetupView()
-    assert len(ext_view.rows.rows) == 8 + len(extension_entries)
+    assert len(ext_view.rows.rows) == 5 + FLAGGED_ROWS + len(extension_entries)
 
 
 def test_all_row_sprites_are_in_the_rows_layer(view):
@@ -236,8 +257,8 @@ def test_all_row_sprites_are_in_the_rows_layer(view):
 
 
 def test_desktop_view_hides_appliance_only_rows(desktop_view):
-    # Telemetry, Reference, 2x Lights, Software, Testing
-    assert len(desktop_view.rows.rows) == 6
+    # Telemetry, Reference, Software
+    assert len(desktop_view.rows.rows) == 3 + FLAGGED_ROWS
     texts = {
         s.text
         for s in desktop_view.rows_layer.sprites()
@@ -249,11 +270,11 @@ def test_desktop_view_hides_appliance_only_rows(desktop_view):
     assert {
         "Telemetry Mode",
         "Reference Lap",
-        "Status Lights",
-        "Shift Lights",
         "Software",
-        "Testing & Validation",
     } <= texts
+    assert ("Status Lights" in texts) is features.CT_STATUS_LIGHTS
+    assert ("Shift Lights" in texts) is features.CT_SHIFT_LIGHTS
+    assert ("Testing & Validation" in texts) is features.RT_ACCEL_TEST
 
 
 

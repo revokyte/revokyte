@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ... import features
+
 
 @dataclass(frozen=True)
 class LayoutContext:
@@ -26,23 +28,25 @@ class LayoutContext:
     @property
     def shift_l(self) -> int:
         """Inward shift of the left widget column (native px)."""
-        if not self.status_lights:
-            return 0
-        from ...ui.skins import active_skin
+        if features.CT_STATUS_LIGHTS and self.status_lights:
+            from ...ui.skins import active_skin
 
-        return active_skin().dashboard.shift_l_on
+            return active_skin().dashboard.shift_l_on
+        return 0
 
     @property
     def shift_r(self) -> int:
         """Inward shift of the right widget column (native px)."""
-        if not self.status_lights:
-            return 0
-        from ...ui.skins import active_skin
+        if features.CT_STATUS_LIGHTS and self.status_lights:
+            from ...ui.skins import active_skin
 
-        return active_skin().dashboard.shift_r_on
+            return active_skin().dashboard.shift_r_on
+        return 0
 
     @classmethod
     def from_config(cls) -> "LayoutContext":
-        from ...config import ConfigManager
+        if features.CT_STATUS_LIGHTS:
+            from ...config import ConfigManager
 
-        return cls(status_lights=ConfigManager.get_config().status_lights)
+            return cls(status_lights=ConfigManager.get_config().status_lights)
+        return cls()

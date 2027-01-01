@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from unittest.mock import MagicMock
 
 import pygame
+import pytest
 
 from instrument_cluster.states.dashboard_state import DashboardState
 
@@ -92,6 +93,7 @@ def test_dashboard_active_follows_the_state_lifecycle():
     pm.set_dashboard_active.assert_called_with(False)
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_status_lights_toggle_relayouts_plugins_before_view(monkeypatch):
     from instrument_cluster.config import ConfigManager
 
@@ -123,8 +125,6 @@ def test_status_lights_toggle_relayouts_plugins_before_view(monkeypatch):
 
 
 # --- page swipe + page dots (duck-typed against the provider) ---------------
-
-import pytest
 
 from instrument_cluster.config import ConfigManager
 from instrument_cluster.states import dashboard_state as ds_mod
@@ -336,6 +336,7 @@ def test_pause_cancels_a_running_slide(isolated_environment):
     assert state._slide is None
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_status_lights_toggle_relayouts_the_gauge_plugins(monkeypatch, tmp_path):
     """Toggling the bezel strips must move the gauge columns, not just chrome.
 

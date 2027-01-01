@@ -1,5 +1,6 @@
 from pygame.sprite import LayeredDirty
 
+from ... import features
 from ...config import ConfigManager
 from ...core.plugin_system.plugin_layout import LayoutContext
 from ...ui.colors import Color
@@ -14,8 +15,10 @@ from ...ui.utils import FontFamily, load_font_px
 from ...ui.widgets.base.button import Button, ButtonEvents
 from ...ui.widgets.slot_dots_widget import SlotDotsWidget
 from ...ui.widgets.slot_name_widget import SlotNameWidget
-from ...ui.widgets.status_lights_widget import StatusLightsWidget
 from .base import View
+
+if features.CT_STATUS_LIGHTS:
+    from ...ui.widgets.status_lights_widget import StatusLightsWidget
 
 
 class DashboardView(View):
@@ -88,27 +91,30 @@ class DashboardView(View):
         """Bind the chrome to config. Reflows only when the value actually
         changed (set_status_lights early-returns otherwise), so the ordinary
         entry allocates nothing."""
-        self.set_status_lights(ConfigManager.get_config().status_lights)
+        if features.CT_STATUS_LIGHTS:
+            self.set_status_lights(ConfigManager.get_config().status_lights)
 
-    def set_status_lights(self, enabled: bool) -> None:
-        """Reflow the chrome for the status-lights toggle without discarding
-        the view — plugin sprites in plugin_layer/ui_layer are preserved
-        (gauge plugins reflow themselves via PluginManager.relayout)."""
-        if enabled == self.status_lights_enabled:
-            return
-        self.status_lights_enabled = enabled
-        self._apply_shifts()
+    if features.CT_STATUS_LIGHTS:
 
-        # widget_layer holds only view-owned sprites → safe to rebuild.
-        self.widget_layer.empty()
-        # setup_button + slot_name share ui_layer with external plugin
-        # sprites; drop just them (not the whole layer) and let
-        # _init_ui_elements re-add fresh ones at the new column position.
-        self.ui_layer.remove(self.setup_button)
-        self.ui_layer.remove(self.slot_name)
+        def set_status_lights(self, enabled: bool) -> None:
+            """Reflow the chrome for the status-lights toggle without discarding
+            the view - plugin sprites in plugin_layer/ui_layer are preserved
+            (gauge plugins reflow themselves via PluginManager.relayout)."""
+            if enabled == self.status_lights_enabled:
+                return
+            self.status_lights_enabled = enabled
+            self._apply_shifts()
 
-        self._init_ui_elements()  # rebuilds setup_button + slot_name (+re-adds)
-        self._init_widgets()  # rebuilds the chrome incl. the LED strips
+            # widget_layer holds only view-owned sprites → safe to rebuild.
+            self.widget_layer.empty()
+            # setup_button + slot_name share ui_layer with external plugin
+            # sprites; drop just them (not the whole layer) and let
+            # _init_ui_elements re-add fresh ones at the new column position.
+            self.ui_layer.remove(self.setup_button)
+            self.ui_layer.remove(self.slot_name)
+
+            self._init_ui_elements()  # rebuilds setup_button + slot_name (+re-adds)
+            self._init_widgets()  # rebuilds the chrome incl. the LED strips
 
     def _init_ui_elements(self):
         skin = active_skin()
@@ -167,7 +173,7 @@ class DashboardView(View):
     def _init_widgets(self):
         # Bezel status LEDs at the screen edges (amber TC / blue ASM),
         # unless disabled in Setup.
-        if self.status_lights_enabled:
+        if features.CT_STATUS_LIGHTS and self.status_lights_enabled:
             d = active_skin().dashboard
             x, y, w, h = d.status_light_rect
             self.widget_layer.add(

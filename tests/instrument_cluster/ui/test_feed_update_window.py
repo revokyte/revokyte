@@ -187,6 +187,7 @@ def test_falls_back_to_the_last_typed_address(monkeypatch):
     assert _FakeInstall.last["ip"] == "10.0.0.9"
 
 
+@pytest.mark.needs("CT_FORZA")
 def test_listener_feed_update_never_asks_for_an_address(monkeypatch):
     """FH6 never had an IP typed for it in the first place — its address is
     this device's own, recomputed fresh rather than read back from an env

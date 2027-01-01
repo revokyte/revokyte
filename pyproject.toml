@@ -26,6 +26,8 @@ dependencies = [
 pc = [
     "granturismo @ git+https://github.com/chrshdl/granturismo@v0.3.19",
     "acc-telemetry @ git+https://github.com/chrshdl/assettocorsa@v0.1.4",
+    # Only in the app with CT_FORZA (features.py): PyInstaller takes along what
+    # the code imports.
     "fh6-telemetry @ git+https://github.com/chrshdl/forza-horizon-6@v0.1.0",
 ]
 
@@ -60,6 +62,9 @@ dev = [
     "pytest-cov>=7.0.0",
     "snakeviz>=2.2.2",
     "jsonschema>=4.21",
+    # test_features.py builds the package like the image and the desktop app.
+    "setuptools>=77",
+    "setuptools_scm>=8",
 ]
 
 [tool.pytest.ini_options]

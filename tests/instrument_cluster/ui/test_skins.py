@@ -16,6 +16,7 @@ from dataclasses import is_dataclass
 
 import pytest
 
+from instrument_cluster import features
 from instrument_cluster.ui.skins import (
     SKIN_800,
     SKIN_1024,
@@ -156,6 +157,7 @@ def test_skin_1280_keeps_the_original_grid():
     assert k.top == 300 and k.row_step == 90
 
 
+@pytest.mark.needs("CT_STATUS_LIGHTS")
 def test_layout_context_shifts_follow_skin(force_profile):
     from instrument_cluster.core.plugin_system.plugin_layout import LayoutContext
 
@@ -200,7 +202,11 @@ def _plugin_classes():
 
 
 @pytest.mark.parametrize("profile", ["dev", "waveshare_7e", "waveshare_7", "waveshare_5"], ids=str)
-@pytest.mark.parametrize("lights", [False, True], ids=["plain", "lights"])
+@pytest.mark.parametrize(
+    "lights",
+    [False, True] if features.CT_STATUS_LIGHTS else [False],
+    ids=lambda lights: "lights" if lights else "plain",
+)
 def test_dashboard_gauges_fit_per_skin(force_profile, profile, lights):
     import pygame
 

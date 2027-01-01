@@ -3,6 +3,11 @@
 import pygame
 import pytest
 
+from instrument_cluster import features
+
+if not features.CT_FORZA:
+    pytest.skip("CT_FORZA is off", allow_module_level=True)
+
 from instrument_cluster.addons.feeds import telemetry_choices
 from instrument_cluster.config import ConfigManager
 from instrument_cluster.states import listener_setup_state as module

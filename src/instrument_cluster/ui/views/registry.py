@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import weakref
 
+from ... import features
 from ...core.system import unhealthy
 from ...logger import Logger
 
@@ -36,12 +37,11 @@ def core_views() -> tuple[type, ...]:
     from .enter_ip_view import EnterIPView
     from .find_console_view import FindConsoleView
     from .install_view import InstallView
-    from .listener_setup_view import ListenerSetupView
     from .setup_view import SetupView
     from .software_view import SoftwareView
     from .wifi_setup_view import WifiSetupView
 
-    return (
+    views = (
         DashboardView,
         SetupView,
         SoftwareView,
@@ -50,9 +50,13 @@ def core_views() -> tuple[type, ...]:
         WifiSetupView,
         InstallView,
         AgentSetupView,
-        ListenerSetupView,
         AccelTestView,
     )
+    if features.CT_FORZA:
+        from .listener_setup_view import ListenerSetupView
+
+        views += (ListenerSetupView,)
+    return views
 
 
 class ViewRegistry:
