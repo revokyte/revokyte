@@ -205,8 +205,8 @@ _LIMITER_MAX_DROP_FRAC: float = 0.15
 _HYSTERESIS_RPM: float = 60.0
 _ALERT_EXIT_HYSTERESIS_RPM: float = 200.0
 
-# Shift-alert blink period in seconds
-_BLINK_PERIOD_S: float = 0.10
+# Seconds the bar stays on, and then off, while it blinks at the shift point.
+BLINK_PERIOD_S: float = 0.15
 
 # Gear-ratio change tolerance — avoids recreating ShiftPointCalculator on floating-point noise
 _RATIO_CHANGE_TOLERANCE: float = 1e-3
@@ -361,6 +361,7 @@ class ShiftLightController:
         steps: int = len(STANDARD_RPM_PERCENT),
         own_rpm: tuple[float, ...] | None = None,
         own_rpm_by_gear: dict[int, tuple[float, ...]] | None = None,
+        blink_period: float = BLINK_PERIOD_S,
         filter_window: int = 3,
     ):
         """``steps``: into how many the ladder is divided, 8 or a divisor.
@@ -400,7 +401,7 @@ class ShiftLightController:
         self.alert_exit_hys_rpm = _ALERT_EXIT_HYSTERESIS_RPM
 
         # blink timing in seconds
-        self.blink_period = _BLINK_PERIOD_S
+        self.blink_period = blink_period
         self._blink_t = 0.0
         self._blink_on = True
 

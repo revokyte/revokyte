@@ -160,8 +160,11 @@ def test_shift_lights_stay_on_the_top_row():
     )
     bus = VehicleBus()
     bus.update_frame(frame)
-    for _ in range(30):
+    rows = []
+    for _ in range(30):  # long enough to blink on and off
         lights.update(bus, 0.016)
-    assert len(lights._render_cache) == 16
-    assert any(c != (0, 0, 0) for c in lights._render_cache[:10])
-    assert all(c == (0, 0, 0) for c in lights._render_cache[10:])
+        rows.append(lights._render_cache)
+    off = (0, 0, 0)
+    assert {len(row) for row in rows} == {16}
+    assert any(c != off for row in rows for c in row[:10])
+    assert all(c == off for row in rows for c in row[10:])
