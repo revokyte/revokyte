@@ -442,6 +442,11 @@ class Display:
     def present(self, dirty_rects) -> None:
         """Push the current logical surface to the panel."""
         if not dirty_rects:
+            if self._gpu_renderer is not None and self._gpu_renderer.paced:
+                # Nothing new, but the panel has to pace this pass of the main
+                # loop too: left to its own timer, the loop runs ahead and the
+                # next pictures come unevenly until it is back in step.
+                self._gpu_renderer.show()
             return
 
         if self._gpu_renderer is not None:
