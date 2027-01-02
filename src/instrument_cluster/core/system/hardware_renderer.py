@@ -2,8 +2,8 @@ import ctypes
 import math
 import struct
 
-import pygame
 import OpenGL
+import pygame
 
 # Skip PyOpenGL's glGetError round-trip after every call. Must be set before
 # OpenGL.GL is imported — the wrappers are built at import time.
@@ -71,16 +71,27 @@ from OpenGL.GL import (
     glViewport,
 )
 
+from ...logger import Logger
+
+logger = Logger("hardware-renderer").get()
+
 
 class HardwareRenderer:
     def __init__(self, physical_size, logical_size, rotation_angle=90):
         self.phys_w, self.phys_h = physical_size
         self.log_w, self.log_h = logical_size
 
-        self.screen = pygame.display.set_mode(
-            physical_size,
-            pygame.OPENGL | pygame.DOUBLEBUF | pygame.FULLSCREEN | pygame.HWSURFACE,
-        )
+        flags = pygame.OPENGL | pygame.DOUBLEBUF | pygame.FULLSCREEN | pygame.HWSURFACE
+        try:
+            # In step with the panel: flip() waits for its turn. Without this
+            # the main loop runs a little faster than the panel refreshes, and
+            # what moves evenly is seen to stutter.
+            self.screen = pygame.display.set_mode(physical_size, flags, vsync=1)
+            self.paced = True
+        except pygame.error as e:
+            logger.warning(f"The display does not pace the app: {e}")
+            self.screen = pygame.display.set_mode(physical_size, flags)
+            self.paced = False
 
         self.program = self._compile_shaders()
         glUseProgram(self.program)
@@ -173,7 +184,10 @@ class HardwareRenderer:
             GL_UNSIGNED_BYTE,
             texture_data,
         )
+        self.show()
 
+    def show(self):
+        """The uploaded picture, (again) on the panel."""
         glClear(GL_COLOR_BUFFER_BIT)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         pygame.display.flip()
