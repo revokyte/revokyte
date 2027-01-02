@@ -117,6 +117,37 @@ def _pixels(surface, rect):
     return pygame.image.tobytes(surface.subsurface(rect).copy(), "RGB")
 
 
+def test_a_design_moves_the_buttons(config_path):
+    _write_config(config_path, status_lights=False)
+    view = DashboardView()
+    view.set_slot_name("Race")
+    surface = pygame.Surface((1280, 720))
+    background = pygame.Surface((1280, 720))
+    view.draw(surface, background)
+    standard = view.setup_button.rect.copy(), view.slot_name.rect.copy()
+
+    view.set_button_rects({"setup": [1000, 16, 220, 144]})
+    view.draw(surface, background)
+    assert view.setup_button.rect == (1000, 16, 220, 144)
+    assert view.slot_name.rect == standard[1]
+    # Twice the size, twice the content, and nothing is left behind.
+    assert view.setup_button.icon_size == 2 * active_skin().dashboard.setup_button_icon
+    assert _pixels(surface, standard[0]) == _pixels(background, standard[0])
+    assert _pixels(surface, view.setup_button.rect) != _pixels(
+        background, view.setup_button.rect
+    )
+
+    # The name survives the move, and Setup stays on top of it.
+    view.set_button_rects({"page_name": [10, 636, 300, 60]})
+    assert view.slot_name.rect == (10, 636, 300, 60)
+    assert view.slot_name._last_value_str == "Race"
+    order = view.ui_layer.sprites()
+    assert order.index(view.setup_button) > order.index(view.slot_name)
+
+    view.set_button_rects({})
+    assert (view.setup_button.rect, view.slot_name.rect) == standard
+
+
 def test_setup_button_survives_a_background_overwrite(config_path):
     """One-shot dirty flags must never lose the Setup button.
 

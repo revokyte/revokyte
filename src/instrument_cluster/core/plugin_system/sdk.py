@@ -66,6 +66,10 @@ class GenericPlugin(abc.ABC):
     duck-types against for its page dots, footer label, and swipe gesture.
     No pages (or no provider) means the single built-in view.
 
+    ``button_rects() -> dict`` - where the Setup button (``"setup"``) and the
+    page name (``"page_name"``) go, as ``[x, y, w, h]`` on the 1280x720 design
+    surface. One that is missing keeps its place from the skin.
+
     ``shift_lights() -> dict | None`` — how the shift lights lead up to the
     shift point (``ShiftLightPattern.from_spec``); None keeps the standard.
 

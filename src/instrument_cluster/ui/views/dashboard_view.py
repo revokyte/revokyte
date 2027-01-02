@@ -11,7 +11,7 @@ from ...ui.events import (
 )
 from ...ui.icons import Icon
 from ...ui.skins import active_skin
-from ...ui.utils import FontFamily, load_font_px
+from ...ui.utils import FontFamily, load_font_px, srect
 from ...ui.widgets.base.button import Button, ButtonEvents
 from ...ui.widgets.slot_dots_widget import SlotDotsWidget
 from ...ui.widgets.slot_name_widget import SlotNameWidget
@@ -55,6 +55,8 @@ class DashboardView(View):
         # Active slot name, kept for the same reason: the label is rebuilt
         # with the footer (it anchors to the shifting track column).
         self._slot_name = ""
+        # Places of the two that a design moves, see set_button_rects().
+        self._button_rects: dict[str, list[int]] = {}
 
         self._init_ui_elements()
         self._init_widgets()
@@ -107,20 +109,39 @@ class DashboardView(View):
 
             # widget_layer holds only view-owned sprites → safe to rebuild.
             self.widget_layer.empty()
-            # setup_button + slot_name share ui_layer with external plugin
-            # sprites; drop just them (not the whole layer) and let
-            # _init_ui_elements re-add fresh ones at the new column position.
-            self.ui_layer.remove(self.setup_button)
-            self.ui_layer.remove(self.slot_name)
-
-            self._init_ui_elements()  # rebuilds setup_button + slot_name (+re-adds)
+            self._rebuild_ui_elements()
             self._init_widgets()  # rebuilds the chrome incl. the LED strips
+
+    def set_button_rects(self, rects: dict[str, list[int]]) -> None:
+        """Move ``setup`` and ``page_name``, given in design coordinates. One
+        that is missing goes to its place from the skin."""
+        if rects == self._button_rects:
+            return
+        self._button_rects = rects
+        self._rebuild_ui_elements()
+
+    def _rebuild_ui_elements(self) -> None:
+        # Both share ui_layer with the page dots and external plugin sprites,
+        # so only they are dropped, not the whole layer.
+        self.ui_layer.remove(self.setup_button, self.slot_name)
+        self._init_ui_elements()
 
     def _init_ui_elements(self):
         skin = active_skin()
         d = skin.dashboard
+        self._init_slot_name(skin)
+
+        rect = (self._COLUMN_LEFT, d.footer_y, d.setup_button_w, d.button_h)
+        scale = 1.0
+        if "setup" in self._button_rects:
+            # The content grows and shrinks with the button.
+            _, _, standard_w, standard_h = rect
+            rect = srect(*self._button_rects["setup"])
+            scale = min(rect[2] / standard_w, rect[3] / standard_h)
+        font_px = round(d.setup_button_font * scale)
+        icon_px = round(d.setup_button_icon * scale)
         self.setup_button = Button(
-            rect=(self._COLUMN_LEFT, d.footer_y, d.setup_button_w, d.button_h),
+            rect=rect,
             text="Setup",
             text_color=Color.WHITE.rgb(),
             border_color=Color[d.setup_button_border_color].rgb(),
@@ -134,38 +155,41 @@ class DashboardView(View):
                 released=BUTTON_SETUP_RELEASED,
                 long_pressed=BUTTON_SETUP_LONGPRESSED,
             ),
-            font=load_font_px(
-                d.setup_button_font, FontFamily[d.setup_button_font_family]
-            ),
+            font=load_font_px(font_px, FontFamily[d.setup_button_font_family]),
             antialias=True,
             icon=Icon.SETTINGS_GEAR.glyph(),
             icon_color=Color.WHITE.rgb(),
-            icon_size=d.setup_button_icon,
-            icon_font=load_font_px(d.setup_button_icon, FontFamily.MATERIAL_SYMBOLS),
+            icon_size=icon_px,
+            icon_font=load_font_px(icon_px, FontFamily.MATERIAL_SYMBOLS),
             icon_position="center",
             icon_gap=0,
             content_align="center",
-            padding=(0, d.setup_button_pad_top, 0, 0),
-            icon_cell_width=d.setup_button_icon,
+            padding=(0, round(d.setup_button_pad_top * scale), 0, 0),
+            icon_cell_width=icon_px,
         )
+        # After the slot name, so that nothing covers the way to the settings.
         self.ui_layer.add(self.setup_button)
 
+    def _init_slot_name(self, skin) -> None:
+        d = skin.dashboard
         # Slot name label: fills the footer from just right of the Setup
         # button to the track column's right edge (its right edge == the
         # Track widget's right edge).
         track_right = self._COLUMN_LEFT + self._TRACK_RECT[2]
         name_left = self._COLUMN_LEFT + d.slot_name_left_inset
+        rect = (name_left, d.footer_y, track_right - name_left, d.button_h)
+        scale = 1.0
+        if "page_name" in self._button_rects:
+            rect = srect(*self._button_rects["page_name"])
+            # The width counts when it is the smaller one: the name shrinks to
+            # fit by itself, the header does not.
+            scale = min(rect[2:]) / d.button_h
         self.slot_name = SlotNameWidget(
-            rect=(
-                name_left,
-                d.footer_y,
-                track_right - name_left,
-                d.button_h,
-            ),
-            font_value_size=d.fonts.slot_name,
+            rect=rect,
+            font_value_size=round(d.fonts.slot_name * scale),
             font_value_family=FontFamily[d.fonts.slot_name_family],
             value_color=Color[d.slot_name_color].rgb(),
-            header_font_size=skin.style.header_font_size,
+            header_font_size=round(skin.style.header_font_size * scale),
         )
         self.slot_name.set_value(self._slot_name)
         self.ui_layer.add(self.slot_name)

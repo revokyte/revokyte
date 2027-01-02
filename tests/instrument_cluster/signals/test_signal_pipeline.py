@@ -3,6 +3,7 @@ switches: the previous source's frame and computed signals must never
 linger on the gauges."""
 
 import json
+import socket
 
 import pytest
 
@@ -17,7 +18,12 @@ from instrument_cluster.telemetry.models import TelemetryFrame
 def isolated_config(tmp_path):
     ConfigManager.reset()
     ConfigManager.set_path(tmp_path / "config.json")
-    (tmp_path / "config.json").write_text(json.dumps({"telemetry_mode": "demo"}))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        # The usual port may be taken, also by tests running next to these.
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = {"telemetry_mode": "demo", "udp_port": port}
+    (tmp_path / "config.json").write_text(json.dumps(config))
     yield
     ConfigManager.reset()
 
