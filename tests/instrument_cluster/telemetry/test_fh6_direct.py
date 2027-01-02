@@ -18,7 +18,7 @@ def _packet(**overrides):
         speed=55.5,
         current_engine_rpm=6400.0,
         engine_max_rpm=7000.0,
-        gear=2,  # -> map_gear(2) == 1
+        gear=1,
         accel=255,
         brake=0,
         fuel=0.75,
@@ -61,11 +61,12 @@ def test_maps_core_fields():
     assert frame.rpm_alert.min == 7000.0 * 0.95
 
 
-def test_gear_mapping_matches_the_unconfirmed_placeholder():
-    # Mirrors fh6.model.frame.map_gear(): 0=reverse, 1=neutral, 2+ -> n-1.
+def test_gear_mapping():
+    # Forza sends 0 for reverse and 11 for neutral.
     assert packet_to_frame(_packet(gear=0)).current_gear == 0
-    assert packet_to_frame(_packet(gear=1)).current_gear == -1
-    assert packet_to_frame(_packet(gear=3)).current_gear == 2
+    assert packet_to_frame(_packet(gear=1)).current_gear == 1
+    assert packet_to_frame(_packet(gear=10)).current_gear == 10
+    assert packet_to_frame(_packet(gear=11)).current_gear == -1
 
 
 def test_lap_time_zero_means_not_applicable():
