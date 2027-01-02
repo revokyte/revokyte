@@ -23,7 +23,7 @@ CT_SHIFT_LIGHTS = True
 
 # Forza Horizon 6 as a game, with the screen that shows the address to enter
 # in the game. No other game needs that screen.
-CT_FORZA = False
+CT_FORZA = True
 
 # --- Runtime ----------------------------------------------------------------
 
