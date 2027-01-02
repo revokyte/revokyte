@@ -1,3 +1,4 @@
+import gc
 import os
 import signal
 import sys
@@ -201,6 +202,12 @@ def run(conf: Config) -> None:
 
         # notify systemd that initialization is complete
         vehicle_bus.health.notify_ready()
+
+        # Everything built so far stays for good. Left to itself, the garbage
+        # collector looks through all of it again in the middle of a lap, which
+        # takes 50-70 ms on a Pi 5: three or four pictures that are missing.
+        gc.collect()
+        gc.freeze()
 
         clock = pygame.time.Clock()
 
