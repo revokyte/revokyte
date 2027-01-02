@@ -133,7 +133,7 @@ class DashboardState(State):
             self._link_plugins()
             # A reload may follow a layout sync (new slot arrived) or an
             # feature-grant change — either can change the available pages.
-            self._refresh_slot_dots()
+            self._refresh_chrome()
 
     # --- dashboard pages (queried from the exclusive provider) -------------
 
@@ -156,7 +156,18 @@ class DashboardState(State):
             self.logger.warning(f"Provider paging failed: {e}")
             return []
 
-    def _refresh_slot_dots(self) -> None:
+    def _button_rects(self) -> dict:
+        provider = self._provider()
+        if provider is None or not hasattr(provider, "button_rects"):
+            return {}
+        try:
+            return dict(provider.button_rects())
+        except Exception as e:
+            self.logger.warning(f"Provider button places failed: {e}")
+            return {}
+
+    def _refresh_chrome(self) -> None:
+        self.view.set_button_rects(self._button_rects())
         pages = self._pages()
         if not pages:
             self.view.set_slot_pages(1, 0)
@@ -210,7 +221,7 @@ class DashboardState(State):
             # PluginManager.load_plugins() builds every plugin from
             # LayoutContext.from_config(), so on entry the plugins match config.
             self._plugin_lights = ConfigManager.get_config().status_lights
-        self._refresh_slot_dots()
+        self._refresh_chrome()
         self.pipeline.start()
         if self.plugin_manager is not None:
             self.plugin_manager.set_dashboard_active(True)
@@ -252,7 +263,7 @@ class DashboardState(State):
             self._sync_status_lights()
         self._relink_if_stale()
         # Slots may have been synced/edited while Setup was open.
-        self._refresh_slot_dots()
+        self._refresh_chrome()
 
     if features.CT_STATUS_LIGHTS:
 
@@ -394,7 +405,7 @@ class DashboardState(State):
         if self.plugin_manager is not None:
             self.plugin_manager.relayout(LayoutContext.from_config())
         self._link_plugins()
-        self._refresh_slot_dots()
+        self._refresh_chrome()
         if self.state_manager is not None:
             self.state_manager.request_full_paint()
 

@@ -262,6 +262,20 @@ def test_slot_name_label_tracks_the_active_page(isolated_environment, monkeypatc
     assert state.view.slot_name._last_value_str == "Wet"
 
 
+def test_the_buttons_go_where_the_provider_wants_them(isolated_environment):
+    provider = FakeProvider(["DEFAULT"])
+    state = make_state(make_paged_manager(provider))
+    standard = state.view.setup_button.rect.copy()
+
+    provider.button_rects = lambda: {"setup": [1100, 16, 110, 72]}
+    state.on_resume()
+    assert state.view.setup_button.rect.topleft == (1100, 16)
+
+    provider.button_rects = lambda: None
+    state.on_resume()
+    assert state.view.setup_button.rect == standard
+
+
 def test_provider_errors_fall_back_to_single_page(isolated_environment):
     class BrokenProvider:
         def pages(self):
