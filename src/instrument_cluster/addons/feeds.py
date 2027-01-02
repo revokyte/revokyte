@@ -218,7 +218,7 @@ if features.CT_FORZA:
             id="forza-horizon-6",
             label="Forza Horizon 6",
             github_repo="chrshdl/forza-horizon-6",
-            version="v0.1.0",
+            version="v0.1.1",
             asset_prefix="forza-horizon-6-selfcontained-",
             ip_prompt_title="",  # unused: listener_port routes past EnterIPState
             env_builder=_fh6_env,

@@ -28,7 +28,7 @@ pc = [
     "acc-telemetry @ git+https://github.com/chrshdl/assettocorsa@v0.1.4",
     # Only in the app with CT_FORZA (features.py): PyInstaller takes along what
     # the code imports.
-    "fh6-telemetry @ git+https://github.com/chrshdl/forza-horizon-6@v0.1.0",
+    "fh6-telemetry @ git+https://github.com/chrshdl/forza-horizon-6@v0.1.1",
 ]
 
 [project.scripts]

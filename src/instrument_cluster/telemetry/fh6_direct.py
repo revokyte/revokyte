@@ -28,25 +28,18 @@ from collections.abc import Callable
 from ..logger import Logger
 from .models import Bounds, Flags, TelemetryFrame, Vector
 
-# Kept in sync with fh6.model.frame's constant of the same name.
+# Kept in sync with fh6.model.frame's constants of the same name.
 _REV_WARNING_FRACTION = 0.95
+_RAW_NEUTRAL = 11
 
 
 def _map_gear(raw_gear: int) -> int:
-    """Mirrors ``fh6.model.frame.map_gear`` — kept as a local duplicate (not
+    """Mirrors ``fh6.model.frame.map_gear`` - kept as a local duplicate (not
     an import) so this mapper, like ``gt7_direct.packet_to_frame`` and
     ``acc_direct.acc_frame_to_frame``, is testable without the optional
     dependency installed.
-
-    UNCONFIRMED placeholder: see forza-horizon-6's CLAUDE.md "Field-confirmed
-    protocol details" section. If that mapping is corrected there, mirror
-    the fix here too.
     """
-    if raw_gear <= 0:
-        return 0
-    if raw_gear == 1:
-        return -1
-    return raw_gear - 1
+    return -1 if raw_gear == _RAW_NEUTRAL else raw_gear
 
 
 def _lap_ms(seconds: float) -> int | None:
